@@ -41,9 +41,10 @@ size_t settings_format(const Menu *m, char *buf, size_t cap)
                  "light_bar=%s\n"
                  "volume=%d\n"
                  "mute=%s\n"
-                 "output_filter=%s\n",
+                 "output_filter=%s\n"
+                 "pause_on_focus_loss=%s\n",
                  m->fullscreen ? "fullscreen" : "windowed", resbuf, fpsbuf, crt_keys[(m->crt >= 0 && m->crt < 4) ? m->crt : 0], level_keys[(m->vibration >= 0 && m->vibration < 3) ? m->vibration : 2],
-                 level_keys[(m->lightbar >= 0 && m->lightbar < 3) ? m->lightbar : 2], m->sound_volume * 10, m->sound_mute ? "on" : "off", filter_keys[(m->sound_filter >= 0 && m->sound_filter < 3) ? m->sound_filter : 1]);
+                 level_keys[(m->lightbar >= 0 && m->lightbar < 3) ? m->lightbar : 2], m->sound_volume * 10, m->sound_mute ? "on" : "off", filter_keys[(m->sound_filter >= 0 && m->sound_filter < 3) ? m->sound_filter : 1], m->pause_away ? "on" : "off");
     return (n > 0 && (size_t)n < cap) ? (size_t)n : 0;
 }
 
@@ -126,6 +127,11 @@ static int take(Menu *m, const char *key, const char *v)
     } else if (strcmp(key, "mute") == 0) {
         if (strcmp(v, "on") == 0 || strcmp(v, "off") == 0) {
             m->sound_mute = v[1] == 'n';
+            return 1;
+        }
+    } else if (strcmp(key, "pause_on_focus_loss") == 0) {
+        if (strcmp(v, "on") == 0 || strcmp(v, "off") == 0) {
+            m->pause_away = v[1] == 'n';
             return 1;
         }
     } else if (strcmp(key, "output_filter") == 0) {

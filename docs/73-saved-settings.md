@@ -19,6 +19,7 @@ light_bar=off | light | heavy
 volume=0 .. 100                (tenths)
 mute=on | off
 output_filter=off | soft | warm
+pause_on_focus_loss=on | off   (Graphics page; another program coming to the front opens the menu)
 ```
 
 **When it is written:** at once whenever one of the settings changes (a key in the menu, F11, Alt+Enter), and only then (nothing is written if nothing changed; a few lines, so every key press is cheap). **When it is read:** once, at the start, before the window is made, so the window opens in the mode and size that were left, with the shader, the FPS and the sound as they were.

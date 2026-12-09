@@ -17,7 +17,7 @@ static int failures;
 static int same(const Menu *a, const Menu *b)
 {
     return a->fullscreen == b->fullscreen && a->res == b->res && a->fps == b->fps && a->crt == b->crt && a->vibration == b->vibration && a->lightbar == b->lightbar && a->sound_volume == b->sound_volume &&
-           a->sound_mute == b->sound_mute && a->sound_filter == b->sound_filter;
+           a->sound_mute == b->sound_mute && a->sound_filter == b->sound_filter && a->pause_away == b->pause_away;
 }
 
 int main(void)
@@ -32,7 +32,7 @@ int main(void)
     n = settings_format(&a, text, sizeof text);               /* the defaults make a file that gives the defaults back */
     CHECK(n > 0 && n == strlen(text) && n < SETTINGS_MAX_TEXT && settings_format(&a, small, sizeof small) == 0);
     menu_init(&b, 1, 9, 0, 0);
-    CHECK(settings_parse(&b, text) == 9);
+    CHECK(settings_parse(&b, text) == 10);
     CHECK(b.fullscreen == 0 && b.res == 5 && b.sound_volume == 10 && b.vibration == 2 && b.sound_filter == 1);
 
     for (i = 0; i < menu_resolution_count; i++) {             /* every choice survives the round trip */
@@ -45,9 +45,10 @@ int main(void)
             a.sound_volume = (i + j) % 11;
             a.sound_mute = (i + j) & 1;
             a.sound_filter = (i + 2 * j) % 3;
+            a.pause_away = j & 1;
             n = settings_format(&a, text, sizeof text);
             menu_init(&b, 0, 0, 0, 0);
-            CHECK(n > 0 && settings_parse(&b, text) == 9 && same(&a, &b));
+            CHECK(n > 0 && settings_parse(&b, text) == 10 && same(&a, &b));
         }
     }
 
@@ -66,7 +67,7 @@ int main(void)
     n = settings_format(&b, text, sizeof text);
     CHECK(n > 0 && strstr(text, "resolution=window") != NULL);
     menu_init(&a, 1, 9, 0, 0);
-    CHECK(settings_parse(&a, text) == 8 && a.res == 9);
+    CHECK(settings_parse(&a, text) == 9 && a.res == 9);
 
     if (failures == 0) {
         printf("settings_check: OK\n");

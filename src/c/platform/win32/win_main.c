@@ -95,6 +95,7 @@ static size_t game_pcm_n;
 static long long game_t0;                /* QueryPerformanceCounter (100 ns) when the first samples were handed over */
 static HWND hwnd;
 static volatile int quit;
+static int auto_pause;                    /* 1 in a player's own game, once it runs (never in the tests of the front end): the window being left or a pad going away opens the menu */
 static uint8_t key_down[256];
 static int pause_edge;
 static int fullscreen;                   /* the display mode as applied to the window: 1 borderless fullscreen */
@@ -1064,6 +1065,15 @@ static void pad_menu_poll(void)
     }
 }
 
+/* opens the menu without being asked */
+static void pause_by_itself(const char *why)
+{
+    if (auto_pause && !menu_is_open(&menu)) {
+        (void)shell_log(why);
+        menu_event(MK_BACK);
+    }
+}
+
 static LRESULT CALLBACK wnd_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
 {
     switch (msg) {
@@ -1140,6 +1150,11 @@ static LRESULT CALLBACK wnd_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
     case WM_SYSKEYUP:
         key_down[(unsigned)wp & 0xFFu] = 0;
         return 0;
+    case WM_ACTIVATEAPP:                                       /* another program came to the front (also when the window is minimised) */
+        if (wp == 0 && menu.pause_away) {
+            pause_by_itself("paused: the window was left");
+        }
+        break;
     case WM_KILLFOCUS:
         memset(key_down, 0, sizeof key_down);                  /* a key released while another window had the focus */
         return 0;
@@ -3251,6 +3266,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show)
     } else {
         ach_init(&ach);
     }
+    auto_pause = opt.selftest <= 0 && !opt.menutest && !opt.crttest && !opt.exact && !opt.startuptest && !opt.offtest && !opt.settingstest;
     settings_on = opt.settingstest || (opt.selftest <= 0 && !opt.menutest && !opt.crttest && !opt.exact && !opt.startuptest && !opt.offtest);
     if (settings_on) {                                          /* what the player set last time; the command line still wins */
         settings_load();
@@ -3379,6 +3395,17 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show)
             pump();
         }
         pad_menu_poll();
+        {
+            static int had_pad[2];                               /* a pad that was there and is gone: the player may have lost it, the game waits */
+            int pi;
+
+            for (pi = 0; pi < 2; pi++) {
+                if (had_pad[pi] && pad_kind_of[pi] == 0) {
+                    pause_by_itself("paused: a controller was disconnected");
+                }
+                had_pad[pi] = pad_kind_of[pi] != 0;
+            }
+        }
         toast_tick_now();
         {
             int cd = controls_device();                          /* the Controls page follows the device the player touched last */

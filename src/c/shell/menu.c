@@ -23,7 +23,7 @@ const int menu_crt_count = (int)(sizeof menu_crt_names / sizeof menu_crt_names[0
 
 #define MAIN_ITEMS 6        /* Resume Game, Graphics Options, Controls, Achievements, Sound, Quit Game */
 #define SOUND_ITEMS 3       /* Master Volume, Mute, Output Filter */
-#define GRAPHICS_ITEMS 4    /* Display Mode, Resolution, FPS, CRT Shader */
+#define GRAPHICS_ITEMS 5    /* Display Mode, Resolution, FPS, CRT Shader, Pause When Left */
 
 void menu_init(Menu *m, int fullscreen, int res, int custom_w, int custom_h)
 {
@@ -34,6 +34,7 @@ void menu_init(Menu *m, int fullscreen, int res, int custom_w, int custom_h)
     m->vib_ok = 1;
     m->sound_volume = 10;
     m->sound_filter = 1;
+    m->pause_away = 1;
     m->bar_ok = 1;
     m->fullscreen = fullscreen != 0;
     m->res = (res >= 0 && res < menu_resolution_count) ? res : -1;
@@ -291,8 +292,10 @@ void menu_key(Menu *m, MenuKey k)
             step_resolution(m, k == MK_LEFT ? -1 : 1);
         } else if (m->cursor == 2) {
             step_fps(m, k == MK_LEFT ? -1 : 1);
-        } else {
+        } else if (m->cursor == 3) {
             step_crt(m, k == MK_LEFT ? -1 : 1);
+        } else {
+            m->pause_away = !m->pause_away;
         }
         break;
     default:
@@ -406,6 +409,8 @@ int menu_lines(const Menu *m, MenuLine out[MENU_MAX_LINES])
         }
         snprintf(buf, sizeof buf, "CRT SHADER: < %s >%s", menu_crt_names[m->crt], m->crt_unavailable && m->crt == 0 ? " (NOT AVAILABLE)" : "");
         put_line(&out[n++], buf, 0, 1, m->cursor == 3);
+        snprintf(buf, sizeof buf, "PAUSE WHEN WINDOW IS LEFT: < %s >", m->pause_away ? "ON" : "OFF");
+        put_line(&out[n++], buf, 0, 1, m->cursor == 4);
         put_line(&out[n++], "", 0, 0, 0);
         put_line(&out[n++], "ESC: BACK", 0, 0, 0);
     }

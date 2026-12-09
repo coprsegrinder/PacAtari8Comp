@@ -11,7 +11,7 @@
 #define SETTINGS_PATH "save/settings.ini"
 #define SETTINGS_MAX_TEXT 1024
 
-/* the text of the settings (display mode, resolution, FPS, CRT shader, vibration, light bar, volume, mute, output filter); returns its length (0 when cap is too small) */
+/* the text of the settings (display mode, resolution, FPS, CRT shader, vibration, light bar, volume, mute, output filter, pause when left); returns its length (0 when cap is too small) */
 size_t settings_format(const Menu *m, char *buf, size_t cap);
 /* takes every valid setting of `text` into the menu; returns how many were taken */
 int settings_parse(Menu *m, const char *text);

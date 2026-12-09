@@ -120,7 +120,7 @@ static void test_fps(void)
     menu_key(&m, MK_DOWN);
     CHECK(m.cursor == 2 && !m.fps_changed && !m.changed);
     n = menu_lines(&m, l);
-    CHECK(n == 8 && l[4].item && l[4].selected && strstr(l[4].text, "FPS: < 180 >") != NULL && l[5].item && !l[5].selected && strstr(l[5].text, "CRT SHADER: < OFF >") != NULL);
+    CHECK(n == 9 && l[4].item && l[4].selected && strstr(l[4].text, "FPS: < 180 >") != NULL && l[5].item && !l[5].selected && strstr(l[5].text, "CRT SHADER: < OFF >") != NULL);
     start = m.fps;
     menu_key(&m, MK_RIGHT);
     CHECK(m.fps == start + 1 && m.fps_changed && !m.changed && menu_fps(&m) == MENU_FPS_UNCAPPED);
@@ -146,7 +146,14 @@ static void test_fps(void)
     menu_key(&m, MK_UP);
     menu_key(&m, MK_RIGHT);
     CHECK(m.fullscreen == 1 && m.fps == 1);
-    menu_key(&m, MK_UP);                                   /* wrap: up from the display mode is the last item, the CRT shader */
+    menu_key(&m, MK_UP);                                   /* wrap: up from the display mode is the last item, Pause When Left */
+    CHECK(m.cursor == 4 && m.pause_away == 1);
+    m.changed = 0;
+    menu_key(&m, MK_SELECT);
+    CHECK(m.pause_away == 0 && !m.changed && !m.fps_changed && !m.crt_changed);
+    menu_key(&m, MK_LEFT);
+    CHECK(m.pause_away == 1);
+    menu_key(&m, MK_UP);                                   /* the CRT shader */
     CHECK(m.cursor == 3);
     menu_key(&m, MK_UP);
     CHECK(m.cursor == 2);
@@ -467,7 +474,7 @@ static void test_text(void)
         items += l[i].item;
         sel += l[i].selected;
     }
-    CHECK(items == 4 && sel == 1);
+    CHECK(items == 5 && sel == 1);
     CHECK(strstr(l[2].text, "BORDERLESS FULLSCREEN") != NULL);
     CHECK(strstr(l[3].text, "1920 X 1080 (16:9)") != NULL);
     menu_key(&m, MK_LEFT);

@@ -4,7 +4,7 @@
  *   - F1 opens the help (what the function keys do; nothing about the other controls) from anywhere, the game and both menus; F1 or ESC closes it and goes back to where it was;
  *   - the Controls page (docs/71) has two items (Vibration and Light Bar, on / off) under the list of controls, and lists the controls of the device in use (keyboard, Xbox pad, DualShock 4, DualSense); the front end draws it with icons from controls_rows(), menu_lines() gives its text;
  *   - ESC opens it; in the main menu ESC resumes; in the graphics options ESC goes back to the main menu;
- *   - the graphics options are four settings: the CRT shader (off, or one of three: docs/70), and the display mode (windowed / borderless fullscreen), the resolution (the size of the area the picture may use) and the FPS (how many pictures a second are
+ *   - the graphics options are five settings: whether leaving the window pauses (pause_away), the CRT shader (off, or one of three: docs/70), and the display mode (windowed / borderless fullscreen), the resolution (the size of the area the picture may use) and the FPS (how many pictures a second are
  *     shown: the game's own 59.92 ("native"), a number from 30 to 180, or as many as there are).  There is no "default" choice: the front end finds the monitor's size and refresh rate and starts with the
  *     entry of each list that is exactly them or the nearest (menu_res_nearest, menu_fps_nearest);
  *   - display_fit() is the layout: the 384 x 240 picture (1.6 : 1) at the largest whole-number scale when that uses the area well, otherwise as large as the area allows, never stretched, centred, nearest
@@ -67,6 +67,7 @@ typedef struct Menu {
     int sound_volume;            /* the Sound page: master volume 0 .. 10 (tenths; 10 is the default), mute, and the output filter (0 off, 1 soft (the default), 2 warm): applied by the front end (sound.h) */
     int sound_mute;
     int sound_filter;
+    int pause_away;              /* 1 (the default): leaving the window (another program comes to the front) opens the menu */
     int device;                  /* ControlDevice (controls.h) the Controls page shows: set by the front end to the keyboard or the pad the player used last */
     int help_from;               /* the screen the help was opened from (MENU_CLOSED: the game), where closing it goes back to */
     int quit;                    /* set by Quit Game */
