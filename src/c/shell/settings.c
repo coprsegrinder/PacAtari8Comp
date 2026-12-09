@@ -45,6 +45,13 @@ size_t settings_format(const Menu *m, char *buf, size_t cap)
                  "pause_on_focus_loss=%s\n",
                  m->fullscreen ? "fullscreen" : "windowed", resbuf, fpsbuf, crt_keys[(m->crt >= 0 && m->crt < 4) ? m->crt : 0], level_keys[(m->vibration >= 0 && m->vibration < 3) ? m->vibration : 2],
                  level_keys[(m->lightbar >= 0 && m->lightbar < 3) ? m->lightbar : 2], m->sound_volume * 10, m->sound_mute ? "on" : "off", filter_keys[(m->sound_filter >= 0 && m->sound_filter < 3) ? m->sound_filter : 1], m->pause_away ? "on" : "off");
+    if (n > 0 && (size_t)n < cap && m->win_known) {
+        int k = snprintf(buf + n, cap - (size_t)n, "window_x=%d\nwindow_y=%d\n", m->win_x, m->win_y);
+        if (k <= 0 || (size_t)k >= cap - (size_t)n) {
+            return 0;
+        }
+        n += k;
+    }
     return (n > 0 && (size_t)n < cap) ? (size_t)n : 0;
 }
 
@@ -78,7 +85,14 @@ static int take(Menu *m, const char *key, const char *v)
     int i;
     long n;
 
-    if (strcmp(key, "display_mode") == 0) {
+    if (strcmp(key, "window_x") == 0 || strcmp(key, "window_y") == 0) {   /* a screen left of or above the main one has negative places */
+        n = number_of(v[0] == '-' ? v + 1 : v);
+        if (n >= 0) {
+            *(key[7] == 'x' ? &m->win_x : &m->win_y) = (int)(v[0] == '-' ? -n : n);
+            m->win_known |= key[7] == 'x' ? 2 : 4;   /* 6 = both are there */
+            return 1;
+        }
+    } else if (strcmp(key, "display_mode") == 0) {
         if (strcmp(v, "fullscreen") == 0 || strcmp(v, "windowed") == 0) {
             m->fullscreen = v[0] == 'f';
             return 1;
@@ -196,5 +210,6 @@ int settings_parse(Menu *m, const char *text)
         }
         taken += take(m, k, v);
     }
+    m->win_known = (m->win_known & 1) || (m->win_known & 6) == 6;   /* both numbers are there, or the place was known already */
     return taken;
 }

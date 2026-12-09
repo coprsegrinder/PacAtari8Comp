@@ -52,6 +52,7 @@ typedef struct Menu {
     int screen;                  /* MenuScreen */
     int cursor;                  /* the item selected on the screen shown */
     int fullscreen;              /* the display mode: 1 borderless fullscreen, 0 windowed */
+    int win_known, win_x, win_y; /* where the window (windowed mode) was last: the top left corner of its frame, screen pixels; not a menu entry, only kept with the settings */
     int res;                     /* index into menu_resolutions, or -1: the size of the window the command line asked for (custom_w x custom_h) */
     int custom_w, custom_h;
     int fps;                     /* index into menu_fps_values */

@@ -69,6 +69,19 @@ int main(void)
     menu_init(&a, 1, 9, 0, 0);
     CHECK(settings_parse(&a, text) == 9 && a.res == 9);
 
+    menu_init(&a, 0, 5, 0, 0);                                /* the window's place: written only when known, negative numbers allowed, taken only when both are there */
+    n = settings_format(&a, text, sizeof text);
+    CHECK(n > 0 && strstr(text, "window_x") == NULL);
+    a.win_known = 1;
+    a.win_x = -1700;
+    a.win_y = 40;
+    n = settings_format(&a, text, sizeof text);
+    menu_init(&b, 1, 9, 0, 0);
+    CHECK(n > 0 && settings_parse(&b, text) == 12 && b.win_known == 1 && b.win_x == -1700 && b.win_y == 40);
+    menu_init(&b, 1, 9, 0, 0);
+    CHECK(settings_parse(&b, "window_x=10\n") == 1 && b.win_known == 0);
+    CHECK(settings_parse(&b, "window_y=junk\n") == 0 && b.win_known == 0);
+
     if (failures == 0) {
         printf("settings_check: OK\n");
         return 0;

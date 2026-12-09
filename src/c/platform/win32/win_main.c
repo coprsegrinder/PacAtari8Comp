@@ -455,15 +455,53 @@ static void keys_now(FrontKeys *k)
 
 /* the display mode and the size of the window, from the settings of the menu (menu.fullscreen, menu.res): borderless fullscreen covers the monitor; windowed makes a window whose client area is the selected
  * resolution (as much of it as the monitor's work area has room for), centred on the monitor.  Nothing of the game is touched, so a change is immediate and the game goes on where it was. */
+static int window_placed;                 /* the first apply_display has run: from now on the window is where the player has it */
+static int settings_on;
+
+/* the window's place is noted while it is a normal window (not fullscreen, maximized or minimized) */
+static void note_window(void)
+{
+    RECT wr;
+
+    if (settings_on && window_placed && hwnd != NULL && !fullscreen && !IsZoomed(hwnd) && !IsIconic(hwnd) && GetWindowRect(hwnd, &wr)) {
+        menu.win_known = 1;
+        menu.win_x = wr.left;
+        menu.win_y = wr.top;
+    }
+}
+
+/* the monitor on which the noted place can still be reached (its title bar is on it), or NULL */
+static HMONITOR noted_monitor(void)
+{
+    POINT p;
+    HMONITOR mon;
+    MONITORINFO mi;
+
+    if (!settings_on || !menu.win_known) {
+        return NULL;
+    }
+    p.x = menu.win_x + 160;
+    p.y = menu.win_y + 12;
+    mon = MonitorFromPoint(p, MONITOR_DEFAULTTONULL);
+    mi.cbSize = sizeof mi;
+    if (mon == NULL || !GetMonitorInfo(mon, &mi) || menu.win_y < mi.rcWork.top - 8 || menu.win_y > mi.rcWork.bottom - 40) {
+        return NULL;
+    }
+    return mon;
+}
+
 static void apply_display(void)
 {
     MONITORINFO mi;
+    HMONITOR noted;
     RECT r;
     DWORD style;
     int cw, ch, fw, fh, workw, workh;
 
     mi.cbSize = sizeof mi;
-    if (hwnd == NULL || !GetMonitorInfo(MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST), &mi)) {
+    note_window();
+    noted = noted_monitor();
+    if (hwnd == NULL || !GetMonitorInfo(!window_placed && noted != NULL ? noted : MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST), &mi)) {
         return;
     }
     detect_monitor_hz();
@@ -494,8 +532,14 @@ static void apply_display(void)
             ch = workh - fh;
         }
         SetWindowLong(hwnd, GWL_STYLE, (LONG)style);
-        SetWindowPos(hwnd, HWND_NOTOPMOST, mi.rcWork.left + (workw - (cw + fw)) / 2, mi.rcWork.top + (workh - (ch + fh)) / 2, cw + fw, ch + fh,
-                     SWP_NOOWNERZORDER | SWP_FRAMECHANGED | SWP_SHOWWINDOW);
+        {
+            int x = mi.rcWork.left + (workw - (cw + fw)) / 2, y = mi.rcWork.top + (workh - (ch + fh)) / 2;
+            if (noted != NULL) {                                 /* where the player had it, when that is still on a screen */
+                x = menu.win_x;
+                y = menu.win_y;
+            }
+            SetWindowPos(hwnd, HWND_NOTOPMOST, x, y, cw + fw, ch + fh, SWP_NOOWNERZORDER | SWP_FRAMECHANGED | SWP_SHOWWINDOW);
+        }
         if (fullscreen) {
             ShowCursor(TRUE);
         }
@@ -935,7 +979,6 @@ static void present(void)
 
 /* the menu's settings kept between runs (docs/73): save/settings.ini in the game's own folder.  Read once at the start; written whenever one of them has changed (a few lines, so every key press is cheap).
  * The tests of the front end do not read or write it (so they are the same on every machine and never touch the player's file), except --settingstest, which is about exactly that. */
-static int settings_on;
 static char settings_last[SETTINGS_MAX_TEXT];
 
 static void settings_load(void)
@@ -1077,6 +1120,10 @@ static void pause_by_itself(const char *why)
 static LRESULT CALLBACK wnd_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
 {
     switch (msg) {
+    case WM_EXITSIZEMOVE:                                      /* the player moved or resized the window */
+        note_window();
+        settings_save_if_changed();
+        break;
     case WM_CLOSE:
         quit = 1;
         return 0;
@@ -1198,6 +1245,7 @@ static int make_window(HINSTANCE inst)
     ShowWindow(hwnd, SW_SHOW);
     UpdateWindow(hwnd);
     apply_display();                                          /* the size and place of the window, and borderless fullscreen when asked for */
+    window_placed = 1;
     return 1;
 }
 
@@ -3590,6 +3638,8 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show)
     wa_close(wa);
     free(game_pcm);
     if (hwnd != NULL) {
+        note_window();
+        settings_save_if_changed();
         DestroyWindow(hwnd);
     }
     return ok ? 0 : 1;
