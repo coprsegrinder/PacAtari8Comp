@@ -80,7 +80,7 @@ static void test_navigation(void)
         r.fps = menu_fps_nearest(60);
         r.crt = 1;
         r.vibration = 0;
-        r.lightbar = 1;
+        r.lightbar = 0;
         r.sound_volume = 3;
         r.sound_mute = 1;
         r.sound_filter = 2;
@@ -344,9 +344,9 @@ static void test_controls_page(void)
     }
     m.device = CD_DS4;                                     /* the two items under the list: Vibration, Light Bar */
     n = menu_lines(&m, l);
-    CHECK(l[n - 3].item && l[n - 3].selected && strstr(l[n - 3].text, "VIBRATION: < HEAVY >") && l[n - 2].item && !l[n - 2].selected && strstr(l[n - 2].text, "LIGHT BAR: < HEAVY >"));
+    CHECK(l[n - 3].item && l[n - 3].selected && strstr(l[n - 3].text, "VIBRATION: < HEAVY >") && l[n - 2].item && !l[n - 2].selected && strstr(l[n - 2].text, "LIGHT BAR: < ON >"));
     CHECK(m.vibration == 2 && m.lightbar == 2 && !l[n - 3].disabled && !l[n - 2].disabled);
-    menu_key(&m, MK_RIGHT);                                /* right and select go Off -> Light -> Heavy -> Off, left the other way */
+    menu_key(&m, MK_RIGHT);                                /* Vibration: right and select go Off -> Light -> Heavy -> Off, left the other way; Light Bar: Off <-> On */
     CHECK(m.vibration == 0 && m.lightbar == 2 && !m.changed && !m.quit);
     menu_key(&m, MK_SELECT);
     CHECK(m.vibration == 1);
@@ -356,12 +356,15 @@ static void test_controls_page(void)
     menu_key(&m, MK_DOWN);
     CHECK(m.cursor == 1);
     menu_key(&m, MK_LEFT);
-    CHECK(m.lightbar == 1);
+    CHECK(m.lightbar == 0);
     n = menu_lines(&m, l);
-    CHECK(strstr(l[n - 3].text, "VIBRATION: < HEAVY >") && strstr(l[n - 2].text, "LIGHT BAR: < LIGHT >") && l[n - 2].selected);
+    CHECK(strstr(l[n - 3].text, "VIBRATION: < HEAVY >") && strstr(l[n - 2].text, "LIGHT BAR: < OFF >") && l[n - 2].selected);
     menu_key(&m, MK_LEFT);
     n = menu_lines(&m, l);
-    CHECK(m.lightbar == 0 && strstr(l[n - 2].text, "LIGHT BAR: < OFF >"));
+    CHECK(m.lightbar == 2 && strstr(l[n - 2].text, "LIGHT BAR: < ON >"));
+    menu_key(&m, MK_SELECT);
+    CHECK(m.lightbar == 0);
+    menu_key(&m, MK_SELECT);
     m.bar_ok = 0;                                          /* no PlayStation pad: Light Bar is grayed out, shows OFF, cannot be chosen or changed, the cursor skips it */
     m.lightbar = 2;
     n = menu_lines(&m, l);

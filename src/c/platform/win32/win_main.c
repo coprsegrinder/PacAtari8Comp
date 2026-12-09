@@ -1295,7 +1295,7 @@ static void hap_send(void)
     int i;
 
     unsigned vk = menu.vib_ok ? (unsigned)menu.vibration : 0u;              /* 0 off (the motors always at rest), 1 light (40%), 2 heavy (full) */
-    unsigned lk = menu.bar_ok ? (unsigned)menu.lightbar : 0u;               /* 0 off (no light), 1 light (35%), 2 heavy (full) */
+    unsigned lk = menu.bar_ok ? (unsigned)menu.lightbar : 0u;               /* 0 off (no light), 2 on (full) */
     unsigned vm = vk == 2u ? 100u : vk == 1u ? 40u : 0u, lm = lk == 2u ? 100u : lk == 1u ? 35u : 0u;
     unsigned st = hap_out.strong * vm / 100u, wk = hap_out.weak * vm / 100u;
     unsigned lr = hap_out.r * lm / 100u, lg = hap_out.g * lm / 100u, lb = hap_out.b * lm / 100u;
@@ -1890,7 +1890,7 @@ static void draw_controls(void)
         char t[40];
         int ok = i == 0 ? menu.vib_ok : menu.bar_ok, lvl = i == 0 ? menu.vibration : (menu.bar_ok ? menu.lightbar : 0), sel = menu.cursor == i && ok;
         unsigned tone = !ok ? 70u : sel ? 255u : 150u;                       /* a grayed-out item is dim and cannot be selected */
-        snprintf(t, sizeof t, "%s: < %s >", i == 0 ? "VIBRATION" : "LIGHT BAR", menu_level_name(lvl));
+        snprintf(t, sizeof t, "%s: < %s >", i == 0 ? "VIBRATION" : "LIGHT BAR", i == 0 ? menu_level_name(lvl) : lvl ? "ON" : "OFF");
         put_text(bx + (bw - (int)strlen(t) * 8) / 2, ry, t, tone, tone, tone);
         if (sel) {
             put_text(bx + 8, ry, ">", 255, 210, 60);

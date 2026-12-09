@@ -41,7 +41,7 @@ int main(void)
             a.fps = j;
             a.crt = (i + j) % menu_crt_count;
             a.vibration = (i + j) % 3;
-            a.lightbar = (i * 2 + j) % 3;
+            a.lightbar = ((i * 2 + j) & 1) * 2;
             a.sound_volume = (i + j) % 11;
             a.sound_mute = (i + j) & 1;
             a.sound_filter = (i + 2 * j) % 3;
@@ -57,6 +57,14 @@ int main(void)
     CHECK(settings_parse(&b, "\x01\x02 garbage \xff=\n=\n====\nvolume\n") == 0 && same(&b, &d));
     CHECK(settings_parse(&b, "volume=abc\nvolume=-5\nvolume=101\nvolume=5x\nmute=maybe\noutput_filter=loud\nfps=75x\nfps=61\nresolution=123x456\nresolution=1280x720x\ncrt_shader=vhs\ndisplay_mode=both\nvibration=max\n") == 0 && same(&b, &d));
 
+    menu_init(&b, 1, 9, 0, 0);                                /* the light bar is off or on; light and heavy of earlier files mean on */
+    b.lightbar = 0;
+    CHECK(settings_parse(&b, "light_bar=light\n") == 1 && b.lightbar == 2);
+    b.lightbar = 0;
+    CHECK(settings_parse(&b, "light_bar=heavy\n") == 1 && b.lightbar == 2);
+    CHECK(settings_parse(&b, "light_bar=off\n") == 1 && b.lightbar == 0);
+    CHECK(settings_parse(&b, "light_bar=on\n") == 1 && b.lightbar == 2);
+    menu_init(&b, 1, 9, 0, 0);
     CHECK(settings_parse(&b, "# a comment\n  Volume = 70  \r\nMUTE=ON\r\nunknown_key=1\nfps=native\n") == 3);   /* spaces, capitals, CR LF, an unknown line */
     CHECK(b.sound_volume == 7 && b.sound_mute == 1 && menu_fps(&b) == MENU_FPS_NATIVE);
     CHECK(settings_parse(&b, "fps=uncapped\nvolume=44\nresolution=1920x1080\n") == 3 && menu_fps(&b) == MENU_FPS_UNCAPPED && b.sound_volume == 4 && menu_resolutions[b.res].w == 1920);

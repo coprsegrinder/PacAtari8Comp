@@ -317,7 +317,7 @@ void menu_key(Menu *m, MenuKey k)
             if (m->cursor == 0 && m->vib_ok) {
                 m->vibration = (m->vibration + (k == MK_LEFT ? 2 : 1)) % 3;
             } else if (m->cursor == 1 && m->bar_ok) {
-                m->lightbar = (m->lightbar + (k == MK_LEFT ? 2 : 1)) % 3;
+                m->lightbar = m->lightbar ? 0 : 2;       /* off, on */
             }
             break;
         case MK_BACK:
@@ -454,7 +454,7 @@ int menu_lines(const Menu *m, MenuLine out[MENU_MAX_LINES])
         snprintf(buf, sizeof buf, "VIBRATION: < %s >", menu_level_name(m->vibration));
         put_line(&out[n++], buf, 0, 1, m->cursor == 0 && m->vib_ok);
         out[n - 1].disabled = !m->vib_ok;
-        snprintf(buf, sizeof buf, "LIGHT BAR: < %s >", menu_level_name(m->bar_ok ? m->lightbar : 0));
+        snprintf(buf, sizeof buf, "LIGHT BAR: < %s >", m->bar_ok && m->lightbar ? "ON" : "OFF");
         put_line(&out[n++], buf, 0, 1, m->cursor == 1 && m->bar_ok);
         out[n - 1].disabled = !m->bar_ok;
         put_line(&out[n++], "ESC: BACK", 0, 0, 0);

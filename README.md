@@ -46,7 +46,7 @@ All pictures are the program's own output (`python -I tools/make_screenshots.py`
 | Pause menu | Esc | Menu + View together |
 | Help / Full screen | F1 / F11, Alt+Enter | |
 
-The **pause menu** (the game is paused while it is open): **Graphics Options** (windowed or borderless fullscreen, 20 resolutions, FPS from native 59.92 to uncapped with in-between pictures, three CRT shaders), **Controls** (the controls of the device you are using, with its icons; vibration and light bar settings: Off / Light / Heavy), **Achievements** (27, with a toast, a chime and a gold flash on the pad when one is earned), **Sound** (master volume, mute, output filter Off / Soft / Warm). The game itself - its rules, speed, sounds - is the original's; the Select / Option / Start choices work as on the real machine.
+The **pause menu** (the game is paused while it is open): **Graphics Options** (windowed or borderless fullscreen, 20 resolutions, FPS from native 59.92 to uncapped with in-between pictures, three CRT shaders), **Controls** (the controls of the device you are using, with its icons; vibration: Off / Light / Heavy; light bar: Off / On), **Achievements** (27, with a toast, a chime and a gold flash on the pad when one is earned), **Sound** (master volume, mute, output filter Off / Soft / Warm). The game itself - its rules, speed, sounds - is the original's; the Select / Option / Start choices work as on the real machine.
 
 ## Modernization
 
@@ -59,7 +59,7 @@ The game itself - its rules, speed, sounds, ghosts, levels - is the original's, 
 
 **Controls**
 - Keyboard and **Xbox pads**; **DualShock 4 and DualSense, over USB and Bluetooth** (read and written directly, so no extra software is needed), with a second pad as player 2; the pad drives the menu too.
-- **Rumble** on every pad and the **light bar** of PlayStation pads follow the game: a power pellet (blue light), a ghost eaten, Pac-Man caught (red), an extra life, a board cleared. Vibration and light bar each have Off / Light / Heavy, and are grayed out when no pad that can do them is connected.
+- **Rumble** on every pad and the **light bar** of PlayStation pads follow the game: a power pellet (blue light), a ghost eaten, Pac-Man caught (red), an extra life, a board cleared. Vibration has Off / Light / Heavy and the light bar Off / On; both are grayed out when no pad that can do them is connected.
 - A **Controls page** that lists the controls of the device you are using, with its icons (keycaps, D-pad, stick, Xbox and PlayStation buttons) drawn by the program.
 - A button held down from the menu never reaches the game.
 
