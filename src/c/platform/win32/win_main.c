@@ -1888,7 +1888,7 @@ static void draw_controls(void)
     if (bw > RENDER_W - 8) {
         bw = RENDER_W - 8;
     }
-    bh = 59 + 15 * nr + 3 * 14 + 8 + 8;                      /* the title and the device, the rows (15 lines each), the three items, the hint */
+    bh = 59 + 15 * nr + 4 * 14 + 8 + 8;                      /* the title and the device, the rows (15 lines each), the three items, the hint */
     bx = (RENDER_W - bw) / 2;
     by = (RENDER_H - bh) / 2;
     draw_panel(bx, by, bw, bh);
@@ -1924,7 +1924,11 @@ static void draw_controls(void)
             put_text(bx + 8, ry, ">", 255, 210, 60);
         }
     }
-    put_text(bx + (bw - 9 * 8) / 2, ry + 6, "ESC: BACK", 110, 110, 110);
+    put_text(bx + (bw - 4 * 8) / 2, ry, "BACK", menu.cursor == 4 ? 255u : 150u, menu.cursor == 4 ? 255u : 150u, menu.cursor == 4 ? 255u : 150u);
+    if (menu.cursor == 4) {
+        put_text(bx + 8, ry, ">", 255, 210, 60);
+    }
+    put_text(bx + (bw - 9 * 8) / 2, ry + 20, "ESC: BACK", 110, 110, 110);
 }
 
 /* the achievements page (docs/74): eight rows to a page, earned ones in gold, the one under the cursor described below the list (hidden ones are ??? until earned) */
@@ -2237,6 +2241,7 @@ static void mt_build(void)
         mt_key(VK_DOWN);
         mt_key(VK_DOWN);
         mt_key(VK_DOWN);
+        mt_key(VK_DOWN);
         mt_key(VK_RETURN);
         mt_add(OP_CHECK, CK_SCREEN, MENU_ACH);
         mt_add(OP_CHECK, CK_ACH, 1);
@@ -2248,8 +2253,6 @@ static void mt_build(void)
         mt_add(OP_WAIT, 600, 0);
         mt_add(OP_CHECK, CK_SAVED, 0);
         mt_key(VK_ESCAPE);
-        mt_key(VK_DOWN);
-        mt_key(VK_DOWN);
         mt_key(VK_DOWN);
         mt_key(VK_DOWN);
         mt_key(VK_RETURN);
@@ -2301,7 +2304,7 @@ static void mt_build(void)
     mt_add(OP_WAIT, 100, 0);
     mt_add(OP_CHECK, CK_SNAPSHOT, 0);
     mt_key(VK_UP);
-    mt_add(OP_CHECK, CK_CURSOR, 5);                    /* UP from Resume Game: Quit Game, the sixth item */
+    mt_add(OP_CHECK, CK_CURSOR, 6);                    /* UP from Resume: Quit Game, the seventh item */
     mt_key(VK_DOWN);
     mt_add(OP_CHECK, CK_CURSOR, 0);
     mt_key(VK_DOWN);
@@ -2402,7 +2405,8 @@ static void mt_build(void)
     mt_add(OP_CHECK, CK_SNAPSHOT, 0);
     mt_key(VK_DOWN);
     mt_key(VK_DOWN);
-    mt_add(OP_CHECK, CK_CURSOR, 2);
+    mt_key(VK_DOWN);
+    mt_add(OP_CHECK, CK_CURSOR, 3);
     mt_key(VK_RETURN);
     mt_add(OP_CHECK, CK_SCREEN, MENU_CONTROLS);
     mt_add(OP_CHECK, CK_CONTROLS, 0);                  /* the page shows the keyboard here (no pad), and its picture holds the icons */
@@ -2420,7 +2424,7 @@ static void mt_build(void)
     mt_add(OP_CHECK, CK_FROZEN, 0);
     mt_key(VK_ESCAPE);                                 /* ESC: back to the main menu, on Controls */
     mt_add(OP_CHECK, CK_SCREEN, MENU_MAIN);
-    mt_add(OP_CHECK, CK_CURSOR, 2);
+    mt_add(OP_CHECK, CK_CURSOR, 3);
     mt_key(VK_DOWN);                                   /* the Achievements page: the list, a page at a time */
     mt_key(VK_RETURN);
     mt_add(OP_CHECK, CK_SCREEN, MENU_ACH);
@@ -2436,8 +2440,9 @@ static void mt_build(void)
     mt_add(OP_CHECK, CK_FROZEN, 0);
     mt_key(VK_ESCAPE);
     mt_add(OP_CHECK, CK_SCREEN, MENU_MAIN);
-    mt_add(OP_CHECK, CK_CURSOR, 3);
-    mt_key(VK_DOWN);                                   /* the Sound page: Master Volume, Mute, Output Filter */
+    mt_add(OP_CHECK, CK_CURSOR, 4);
+    mt_key(VK_UP);                                     /* the Sound page: Master Volume, Mute, Output Filter, Back */
+    mt_key(VK_UP);
     mt_key(VK_RETURN);
     mt_add(OP_CHECK, CK_SCREEN, MENU_SOUND);
     mt_add(OP_CHECK, CK_SOUND, 1001);                  /* volume 10 (100 %), not muted, filter 1 (soft) */
@@ -2465,7 +2470,7 @@ static void mt_build(void)
     mt_add(OP_CHECK, CK_SOUND, 1001);
     mt_key(VK_ESCAPE);
     mt_add(OP_CHECK, CK_SCREEN, MENU_MAIN);
-    mt_add(OP_CHECK, CK_CURSOR, 4);
+    mt_add(OP_CHECK, CK_CURSOR, 2);
     mt_key(VK_ESCAPE);
     mt_add(OP_CHECK, CK_SCREEN, MENU_CLOSED);
     mt_add(OP_WAIT, 600, 0);

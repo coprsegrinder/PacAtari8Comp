@@ -173,7 +173,7 @@ static void test_fps(void)
     menu_key(&m, MK_DOWN);
     CHECK(m.cursor == 2 && !m.fps_changed && !m.changed);
     n = menu_lines(&m, l);
-    CHECK(n == 9 && l[4].item && l[4].selected && strstr(l[4].text, "FPS: < 180 >") != NULL && l[5].item && !l[5].selected && strstr(l[5].text, "CRT SHADER: < OFF >") != NULL);
+    CHECK(n == 10 && l[4].item && l[4].selected && strstr(l[4].text, "FRAME RATE: < 180 >") != NULL && l[5].item && !l[5].selected && strstr(l[5].text, "CRT FILTER: < OFF >") != NULL);
     start = m.fps;
     menu_key(&m, MK_RIGHT);
     CHECK(m.fps == start + 1 && m.fps_changed && !m.changed && menu_fps(&m) == MENU_FPS_UNCAPPED);
@@ -187,7 +187,7 @@ static void test_fps(void)
     menu_key(&m, MK_RIGHT);
     CHECK(m.fps == 1 && menu_fps(&m) == 75);
     menu_lines(&m, l);
-    CHECK(strstr(l[4].text, "FPS: < 75 >") != NULL);
+    CHECK(strstr(l[4].text, "FRAME RATE: < 75 >") != NULL);
     menu_key(&m, MK_LEFT);                                 /* and back */
     CHECK(menu_fps(&m) == MENU_FPS_NATIVE);
     menu_key(&m, MK_SELECT);
@@ -199,7 +199,9 @@ static void test_fps(void)
     menu_key(&m, MK_UP);
     menu_key(&m, MK_RIGHT);
     CHECK(m.fullscreen == 1 && m.fps == 1);
-    menu_key(&m, MK_UP);                                   /* wrap: up from the display mode is the last item, Pause When Left */
+    menu_key(&m, MK_UP);                                   /* wrap: up from the display mode is the last row, Back */
+    CHECK(m.cursor == 5);
+    menu_key(&m, MK_UP);                                   /* then Pause When Left */
     CHECK(m.cursor == 4 && m.pause_away == 1);
     m.changed = 0;
     menu_key(&m, MK_SELECT);
@@ -321,10 +323,11 @@ static void test_controls_page(void)
 {
     Menu m;
     MenuLine l[MENU_MAX_LINES];
-    int d, n;
+    int d, n, i;
 
     menu_init(&m, 0, 5, 0, 0);
     menu_key(&m, MK_BACK);
+    menu_key(&m, MK_DOWN);
     menu_key(&m, MK_DOWN);
     menu_key(&m, MK_DOWN);
     menu_key(&m, MK_SELECT);                               /* Controls */
@@ -337,19 +340,19 @@ static void test_controls_page(void)
         n = menu_lines(&m, l);
         CHECK(l[0].heading && strstr(l[0].text, "CONTROLS") != NULL);
         CHECK(strstr(l[1].text, controls_device_name(d)) != NULL && l[1].item && l[1].selected);
-        CHECK(n == 3 + nr + 1 + 3 + 1 && n <= MENU_MAX_LINES);
+        CHECK(n == 3 + nr + 1 + 4 + 1 && n <= MENU_MAX_LINES);
         for (i = 0; i < nr; i++) {
             CHECK(strcmp(l[3 + i].text, rows[i].action) == 0 && !l[3 + i].item);
         }
     }
     m.device = CD_DS4;                                     /* under the list: Change bindings (greyed on a pad), Vibration, Light Bar */
     n = menu_lines(&m, l);
-    CHECK(l[n - 4].item && l[n - 4].disabled && !l[n - 4].selected && strstr(l[n - 4].text, "CHANGE BINDINGS: KEYBOARD ONLY"));
+    CHECK(l[n - 5].item && l[n - 5].disabled && !l[n - 5].selected && strstr(l[n - 5].text, "CHANGE BINDINGS: KEYBOARD ONLY"));
     menu_key(&m, MK_DOWN);                                 /* the cursor skips the greyed row */
     CHECK(m.cursor == 2);
     n = menu_lines(&m, l);
-    CHECK(l[n - 3].item && l[n - 3].selected && strstr(l[n - 3].text, "VIBRATION: < HEAVY >") && l[n - 2].item && !l[n - 2].selected && strstr(l[n - 2].text, "LIGHT BAR: < ON >"));
-    CHECK(m.vibration == 2 && m.lightbar == 2 && !l[n - 3].disabled && !l[n - 2].disabled);
+    CHECK(l[n - 4].item && l[n - 4].selected && strstr(l[n - 4].text, "VIBRATION: < HEAVY >") && l[n - 3].item && !l[n - 3].selected && strstr(l[n - 3].text, "LIGHT BAR: < ON >"));
+    CHECK(m.vibration == 2 && m.lightbar == 2 && !l[n - 4].disabled && !l[n - 3].disabled);
     menu_key(&m, MK_RIGHT);                                /* Vibration: right and select go Off -> Light -> Heavy -> Off, left the other way; Light Bar: Off <-> On */
     CHECK(m.vibration == 0 && m.lightbar == 2 && !m.changed && !m.quit);
     menu_key(&m, MK_SELECT);
@@ -362,25 +365,25 @@ static void test_controls_page(void)
     menu_key(&m, MK_LEFT);
     CHECK(m.lightbar == 0);
     n = menu_lines(&m, l);
-    CHECK(strstr(l[n - 3].text, "VIBRATION: < HEAVY >") && strstr(l[n - 2].text, "LIGHT BAR: < OFF >") && l[n - 2].selected);
+    CHECK(strstr(l[n - 4].text, "VIBRATION: < HEAVY >") && strstr(l[n - 3].text, "LIGHT BAR: < OFF >") && l[n - 3].selected);
     menu_key(&m, MK_LEFT);
     n = menu_lines(&m, l);
-    CHECK(m.lightbar == 2 && strstr(l[n - 2].text, "LIGHT BAR: < ON >"));
+    CHECK(m.lightbar == 2 && strstr(l[n - 3].text, "LIGHT BAR: < ON >"));
     menu_key(&m, MK_SELECT);
     CHECK(m.lightbar == 0);
     menu_key(&m, MK_SELECT);
     m.bar_ok = 0;                                          /* no PlayStation pad: Light Bar is grayed out, shows OFF, cannot be chosen or changed, the cursor skips it */
     m.lightbar = 2;
     n = menu_lines(&m, l);
-    CHECK(l[n - 2].disabled && !l[n - 2].selected && strstr(l[n - 2].text, "LIGHT BAR: < OFF >") && !l[n - 3].disabled);
+    CHECK(l[n - 3].disabled && !l[n - 3].selected && strstr(l[n - 3].text, "LIGHT BAR: < OFF >") && !l[n - 4].disabled);
     menu_key(&m, MK_RIGHT);
     CHECK(m.lightbar == 2);
     menu_key(&m, MK_DOWN);
-    CHECK(m.cursor == 0);                                  /* from Light Bar, which cannot be chosen: on round to the Device row */
+    CHECK(m.cursor == 4);                                  /* from Light Bar, which cannot be chosen: on to the Back row */
     m.vib_ok = 0;                                          /* no pad at all: both are grayed out and do nothing */
     m.vibration = 2;
     n = menu_lines(&m, l);
-    CHECK(l[n - 3].disabled && l[n - 2].disabled && !l[n - 3].selected && !l[n - 2].selected);
+    CHECK(l[n - 4].disabled && l[n - 3].disabled && !l[n - 4].selected && !l[n - 3].selected);
     menu_key(&m, MK_DOWN);
     CHECK(m.vibration == 2 && m.cursor == 0);               /* only the Device row can be chosen */
     m.vib_ok = 1;
@@ -390,18 +393,21 @@ static void test_controls_page(void)
     menu_key(&m, MK_HELP);
     CHECK(m.screen == MENU_CONTROLS);
     menu_key(&m, MK_BACK);                                 /* back to the main menu, on Controls */
-    CHECK(m.screen == MENU_MAIN && m.cursor == 2);
+    CHECK(m.screen == MENU_MAIN && m.cursor == 3);
     menu_key(&m, MK_DOWN);
     menu_key(&m, MK_SELECT);                               /* the Achievements page, the Sound page, then Quit Game is still the last item */
     CHECK(m.screen == MENU_ACH);
     menu_key(&m, MK_BACK);
-    CHECK(m.screen == MENU_MAIN && m.cursor == 3);
-    menu_key(&m, MK_DOWN);
+    CHECK(m.screen == MENU_MAIN && m.cursor == 4);
+    menu_key(&m, MK_UP);
+    menu_key(&m, MK_UP);
     menu_key(&m, MK_SELECT);
     CHECK(m.screen == MENU_SOUND);
     menu_key(&m, MK_BACK);
-    menu_key(&m, MK_DOWN);
-    menu_key(&m, MK_DOWN);                                 /* past Restore Defaults to Quit Game, which asks: YES */
+    CHECK(m.screen == MENU_MAIN && m.cursor == 2);
+    for (i = 0; i < 4; i++) {
+        menu_key(&m, MK_DOWN);                             /* past Restore Defaults to Quit Game, which asks: YES */
+    }
     menu_key(&m, MK_SELECT);
     menu_key(&m, MK_DOWN);
     menu_key(&m, MK_SELECT);
@@ -467,7 +473,9 @@ static void test_keys_page(void)
     menu_key(&m, MK_RIGHT);
     CHECK(m.device == CD_XINPUT);
     menu_key(&m, MK_DOWN);
-    CHECK(m.cursor == 0);                                  /* nothing else is offered here: no Change bindings on a pad, no pad to rumble */
+    CHECK(m.cursor == 4);                                  /* only the Back row is offered besides the Device row: no Change bindings on a pad, no pad to rumble */
+    menu_key(&m, MK_UP);
+    CHECK(m.cursor == 0);
     menu_key(&m, MK_LEFT);
     CHECK(m.device == CD_KEYBOARD);
     menu_key(&m, MK_DOWN);
@@ -500,6 +508,7 @@ static void test_ach_page(void)
     menu_key(&m, MK_DOWN);
     menu_key(&m, MK_DOWN);
     menu_key(&m, MK_DOWN);
+    menu_key(&m, MK_DOWN);
     menu_key(&m, MK_SELECT);                               /* Achievements, after Controls */
     CHECK(m.screen == MENU_ACH && m.cursor == 0 && !m.changed && !m.quit);
     n = menu_lines(&m, l);
@@ -528,7 +537,7 @@ static void test_ach_page(void)
     menu_key(&m, MK_HELP);
     CHECK(m.screen == MENU_ACH);
     menu_key(&m, MK_BACK);                                 /* back to the main menu, on Achievements */
-    CHECK(m.screen == MENU_MAIN && m.cursor == 3);
+    CHECK(m.screen == MENU_MAIN && m.cursor == 4);
 }
 
 static void test_sound_page(void)
@@ -540,8 +549,6 @@ static void test_sound_page(void)
     menu_init(&m, 0, 5, 0, 0);
     CHECK(m.sound_volume == 10 && m.sound_mute == 0 && m.sound_filter == 1);
     menu_key(&m, MK_BACK);
-    menu_key(&m, MK_DOWN);
-    menu_key(&m, MK_DOWN);
     menu_key(&m, MK_DOWN);
     menu_key(&m, MK_DOWN);
     menu_key(&m, MK_SELECT);                               /* Sound */
@@ -582,15 +589,18 @@ static void test_sound_page(void)
     menu_key(&m, MK_LEFT);
     menu_key(&m, MK_LEFT);
     CHECK(m.sound_filter == 2);
-    menu_key(&m, MK_DOWN);                                 /* the cursor wraps */
+    menu_key(&m, MK_DOWN);                                 /* Back, then the cursor wraps */
+    CHECK(m.cursor == 3);
+    menu_key(&m, MK_DOWN);
     CHECK(m.cursor == 0);
+    menu_key(&m, MK_UP);
     menu_key(&m, MK_UP);
     CHECK(m.cursor == 2);
     menu_key(&m, MK_HELP);
     menu_key(&m, MK_HELP);
     CHECK(m.screen == MENU_SOUND);
     menu_key(&m, MK_BACK);                                 /* back to the main menu, on Sound */
-    CHECK(m.screen == MENU_MAIN && m.cursor == 4 && m.sound_filter == 2 && m.sound_volume == 2);
+    CHECK(m.screen == MENU_MAIN && m.cursor == 2 && m.sound_filter == 2 && m.sound_volume == 2);
 }
 
 static void test_text(void)
@@ -608,7 +618,7 @@ static void test_text(void)
         sel += l[i].selected;
     }
     CHECK(n > 0 && items == 7 && sel == 1);
-    CHECK(strstr(l[2].text, "RESUME GAME") && strstr(l[3].text, "GRAPHICS OPTIONS") && strstr(l[4].text, "CONTROLS") && strstr(l[5].text, "ACHIEVEMENTS") && strstr(l[6].text, "SOUND") && strstr(l[7].text, "RESTORE DEFAULTS") && strstr(l[8].text, "QUIT GAME"));
+    CHECK(strstr(l[2].text, "RESUME") && strstr(l[3].text, "GRAPHICS OPTIONS") && strstr(l[4].text, "SOUND") && strstr(l[5].text, "CONTROLS") && strstr(l[6].text, "ACHIEVEMENTS") && strstr(l[7].text, "RESTORE DEFAULTS") && strstr(l[8].text, "QUIT GAME"));
     menu_key(&m, MK_DOWN);
     menu_key(&m, MK_SELECT);
     n = menu_lines(&m, l);
@@ -617,7 +627,7 @@ static void test_text(void)
         items += l[i].item;
         sel += l[i].selected;
     }
-    CHECK(items == 5 && sel == 1);
+    CHECK(items == 6 && sel == 1);
     CHECK(strstr(l[2].text, "BORDERLESS FULLSCREEN") != NULL);
     CHECK(strstr(l[3].text, "1920 X 1080 (16:9)") != NULL);
     menu_key(&m, MK_LEFT);

@@ -106,3 +106,6 @@ Controls > **Change bindings** opens a page with the eight game actions (the fou
 
 ## Standard layout of the Controls page (2026-12-09, the same in all five ports)
 Top to bottom: the **Device** row (Left/Right browse Keyboard, Xbox, DualShock 4, DualSense; it opens on the device you touched last, and only the Device row changes it), the bindings of that device, **Change bindings** directly under the list, then Vibration and Light Bar, and Esc to go back. With a pad shown the buttons are fixed here, so Change bindings is greyed ("KEYBOARD ONLY") and the cursor skips it.
+
+## Menu standard (2026-12-09, all five ports)
+Main menu: Resume, Graphics Options, Sound, Controls, Achievements, Restore Defaults, Quit Game. Every sub-page ends with a BACK row (Esc also goes back). Graphics rows read DISPLAY MODE, RESOLUTION, FRAME RATE, CRT FILTER, PAUSE WHEN LEFT, BACK; Sound reads MASTER VOLUME, MUTE, OUTPUT FILTER, BACK. The question pages offer NO first, then YES.

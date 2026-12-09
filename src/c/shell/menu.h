@@ -21,7 +21,7 @@
 #define MENU_FPS_NATIVE 0        /* the FPS choices: the game's own rate, 59.92 (no in-between pictures), */
 #define MENU_FPS_UNCAPPED (-2)   /* as many as there are, */
                                  /* or a number of pictures a second */
-#define MENU_MAX_LINES 16
+#define MENU_MAX_LINES 20
 #define MENU_LINE_CHARS 48
 
 /* one entry of the resolution list: the size of the area the picture may use, and the aspect ratio it is filed under */
