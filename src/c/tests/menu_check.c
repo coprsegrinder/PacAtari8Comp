@@ -705,6 +705,73 @@ static void test_fit(void)
     CHECK(r.w == 1000 && r.h == 625 && r.y == 187);
 }
 
+/* C7: the mouse (menu_pointer_move, menu_pointer_click) */
+static void test_pointer(void)
+{
+    Menu m;
+
+    menu_init(&m, 0, 5, 0, 0);
+    menu_key(&m, MK_BACK);                                 /* the main menu, on Resume */
+    CHECK(menu_pointer_move(&m, 3) && m.cursor == 3);
+    CHECK(!menu_pointer_move(&m, 7) && !menu_pointer_move(&m, -1) && m.cursor == 3);   /* seven items: 0 to 6 */
+    CHECK(menu_pointer_click(&m, 1, 0) && m.screen == MENU_GRAPHICS && m.cursor == 0);
+    /* a value row: the left half is Left, the right half Right (the display mode flips either way, the resolution steps) */
+    {
+        int fs = m.fullscreen;
+        CHECK(menu_pointer_click(&m, 0, 1) && m.fullscreen != fs && m.changed);
+        m.changed = 0;
+        CHECK(menu_pointer_click(&m, 0, 0) && m.fullscreen == fs);
+        m.changed = 0;
+        m.fullscreen = 0;
+    }
+    {
+        int res = m.res;
+        CHECK(menu_pointer_click(&m, 1, 1) && m.res != res && m.cursor == 1);
+        CHECK(menu_pointer_click(&m, 1, 0) && m.res == res);
+    }
+    CHECK(menu_pointer_click(&m, 5, 0) && m.screen == MENU_MAIN && m.cursor == 1);          /* Back */
+    CHECK(menu_pointer_click(&m, 2, 0) && m.screen == MENU_SOUND);
+    {
+        int vol = m.sound_volume;
+        CHECK(menu_pointer_click(&m, 0, 0) && m.sound_volume == vol - 1);
+        CHECK(menu_pointer_click(&m, 0, 1) && m.sound_volume == vol);
+        CHECK(menu_pointer_click(&m, 1, 1) && m.sound_mute == 1);
+        CHECK(menu_pointer_click(&m, 1, 0) && m.sound_mute == 0);
+    }
+    CHECK(menu_pointer_click(&m, 3, 0) && m.screen == MENU_MAIN);
+    /* Controls: with no pad only the Device row, Change bindings (keyboard) and Back can be marked */
+    m.vib_ok = 0;
+    m.bar_ok = 0;
+    m.device = CD_KEYBOARD;
+    CHECK(menu_pointer_click(&m, 3, 0) && m.screen == MENU_CONTROLS);
+    CHECK(!menu_pointer_move(&m, 2) && !menu_pointer_move(&m, 3) && menu_pointer_move(&m, 1) && menu_pointer_move(&m, 4));
+    CHECK(menu_pointer_click(&m, 0, 1) && m.device != CD_KEYBOARD);                      /* the Device row: Right browses the devices */
+    CHECK(!menu_pointer_move(&m, 1));                                                    /* a pad's buttons are fixed */
+    CHECK(menu_pointer_click(&m, 0, 0) && m.device == CD_KEYBOARD);
+    CHECK(menu_pointer_click(&m, 1, 0) && m.screen == MENU_KEYS && m.cursor == 0);
+    /* the keys page: the half of the click chooses the place; a click on it waits for a key; any click cancels the wait */
+    CHECK(menu_pointer_click(&m, 2, 1) && m.key_slot == 1 && m.capturing);
+    CHECK(menu_pointer_click(&m, -1, 0) && !m.capturing);
+    CHECK(menu_pointer_click(&m, 2, 0) && m.key_slot == 0 && m.capturing);
+    menu_key(&m, MK_BACK);
+    CHECK(menu_pointer_click(&m, KA_COUNT + 1, 0) && m.screen == MENU_CONTROLS && m.cursor == 1);   /* Back */
+    CHECK(menu_pointer_click(&m, 4, 0) && m.screen == MENU_MAIN && m.cursor == 3);
+    /* Achievements: a click only marks */
+    CHECK(menu_pointer_click(&m, 4, 0) && m.screen == MENU_ACH);
+    CHECK(menu_pointer_click(&m, 5, 0) && m.screen == MENU_ACH && m.cursor == 5);
+    CHECK(!menu_pointer_move(&m, ACH_COUNT));
+    menu_key(&m, MK_BACK);
+    /* Quit Game asks first, on NO; a click on YES quits */
+    CHECK(menu_pointer_click(&m, 6, 0) && m.screen == MENU_ASK && m.cursor == 0 && !m.quit);
+    CHECK(!menu_pointer_move(&m, 2));
+    CHECK(menu_pointer_click(&m, 1, 0) && m.quit);
+    /* the help: a click closes it */
+    menu_init(&m, 0, 5, 0, 0);
+    menu_key(&m, MK_BACK);
+    menu_key(&m, MK_HELP);
+    CHECK(m.screen == MENU_HELP && menu_pointer_click(&m, -1, 0) && m.screen == MENU_MAIN);
+}
+
 int main(void)
 {
     test_navigation();
@@ -719,6 +786,7 @@ int main(void)
     test_text();
     test_list();
     test_fit();
+    test_pointer();
     if (failures == 0) {
         printf("menu_check: OK\n");
         return 0;

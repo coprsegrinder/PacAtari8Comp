@@ -111,6 +111,12 @@ int menu_capture(Menu *m, int vk);
 void menu_key(Menu *m, MenuKey k);                 /* closed: only MK_BACK (ESC) and MK_HELP (F1) do anything, they open the menu and the help */
 /* "OFF", "LIGHT" or "HEAVY" for 0, 1, 2 */
 const char *menu_level_name(int level);
+/* the mouse (C7): the item under the pointer is the number the cursor would have there (the items of menu_lines, counted from 0). Moving over an item marks it (when the
+ * screen has it and it can be chosen). A click does what Enter does; on an item that holds a value the left half of the row is Left and the right half Right, and on
+ * the Change keys page the half chooses which of the two keys of the action is meant. While the page waits for a key, a click cancels the wait. Returns 1 when it
+ * did anything. */
+int menu_pointer_move(Menu *m, int item);
+int menu_pointer_click(Menu *m, int item, int right_half);
 /* every setting of the menus back to its first-start value; sets the changed flags for the front end to apply */
 void menu_restore_defaults(Menu *m);
 int menu_lines(const Menu *m, MenuLine out[MENU_MAX_LINES]);   /* the text to draw; returns the number of lines */

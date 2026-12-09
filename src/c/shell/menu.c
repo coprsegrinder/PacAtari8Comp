@@ -480,6 +480,60 @@ static void put_key_line(MenuLine *l, const char *key, const char *what)
     l->selected = 0;
 }
 
+/* whether the screen has this item and the mouse may mark it */
+static int pointer_item_ok(const Menu *m, int item)
+{
+    switch (m->screen) {
+    case MENU_MAIN: return item >= 0 && item < MAIN_ITEMS;
+    case MENU_GRAPHICS: return item >= 0 && item < GRAPHICS_ITEMS;
+    case MENU_SOUND: return item >= 0 && item < SOUND_ITEMS;
+    case MENU_CONTROLS: return item >= 0 && item < CONTROLS_ITEMS && controls_item_offered(m, item);
+    case MENU_KEYS: return item >= 0 && item < KA_COUNT + 2;
+    case MENU_ACH: return item >= 0 && item < ACH_COUNT;
+    case MENU_ASK: return item == 0 || item == 1;
+    default: return 0;
+    }
+}
+
+int menu_pointer_move(Menu *m, int item)
+{
+    if (m->capturing || !pointer_item_ok(m, item)) {
+        return 0;
+    }
+    if (m->cursor != item && m->screen == MENU_KEYS) {
+        m->note[0] = '\0';
+    }
+    m->cursor = item;
+    return 1;
+}
+
+int menu_pointer_click(Menu *m, int item, int right_half)
+{
+    int holds_value;
+
+    if (m->capturing) {                                    /* any click while the page waits for a key cancels the wait, as any other key does */
+        menu_key(m, MK_SELECT);
+        return 1;
+    }
+    if (m->screen == MENU_HELP) {                          /* a click closes the help */
+        menu_key(m, MK_BACK);
+        return 1;
+    }
+    if (!menu_pointer_move(m, item)) {
+        return 0;
+    }
+    if (m->screen == MENU_ACH) {                           /* the list only marks */
+        return 1;
+    }
+    if (m->screen == MENU_KEYS && item < KA_COUNT) {
+        m->key_slot = right_half ? 1 : 0;
+    }
+    holds_value = (m->screen == MENU_GRAPHICS && item <= 4) || (m->screen == MENU_SOUND && item <= 2) ||
+                  (m->screen == MENU_CONTROLS && (item == 0 || item == 2 || item == 3));
+    menu_key(m, holds_value ? (right_half ? MK_RIGHT : MK_LEFT) : MK_SELECT);
+    return 1;
+}
+
 int menu_lines(const Menu *m, MenuLine out[MENU_MAX_LINES])
 {
     int n = 0, w, h;

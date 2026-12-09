@@ -496,6 +496,28 @@ static HMONITOR noted_monitor(void)
     return mon;
 }
 
+/* the places of the items of the menu on the picture, as the last drawing put them (the mouse reads them: moving over one marks it, a click does it) */
+typedef struct HitRect {
+    int x, y, w, h, item;
+} HitRect;
+static HitRect hit_rects[48];
+static int hit_count;
+
+static void hit_add(int x, int y, int w, int h, int item)
+{
+    if (hit_count < (int)(sizeof hit_rects / sizeof hit_rects[0])) {
+        HitRect *r = &hit_rects[hit_count++];
+
+        r->x = x;
+        r->y = y;
+        r->w = w;
+        r->h = h;
+        r->item = item;
+    }
+}
+
+static void sync_cursor(void);
+
 static void apply_display(void)
 {
     MONITORINFO mi;
@@ -518,10 +540,8 @@ static void apply_display(void)
         SetWindowLong(hwnd, GWL_STYLE, (LONG)(WS_POPUP | WS_VISIBLE));
         SetWindowPos(hwnd, HWND_TOP, mi.rcMonitor.left, mi.rcMonitor.top, mi.rcMonitor.right - mi.rcMonitor.left, mi.rcMonitor.bottom - mi.rcMonitor.top,
                      SWP_NOOWNERZORDER | SWP_FRAMECHANGED | SWP_SHOWWINDOW);
-        if (!fullscreen) {
-            ShowCursor(FALSE);
-        }
         fullscreen = 1;
+        sync_cursor();
     } else {
         style = WS_OVERLAPPEDWINDOW | WS_VISIBLE;
         menu_size(&menu, &cw, &ch);
@@ -546,10 +566,8 @@ static void apply_display(void)
             }
             SetWindowPos(hwnd, HWND_NOTOPMOST, x, y, cw + fw, ch + fh, SWP_NOOWNERZORDER | SWP_FRAMECHANGED | SWP_SHOWWINDOW);
         }
-        if (fullscreen) {
-            ShowCursor(TRUE);
-        }
         fullscreen = 0;
+        sync_cursor();
     }
     saved_style = GetWindowLong(hwnd, GWL_STYLE);
     InvalidateRect(hwnd, NULL, FALSE);
@@ -1027,11 +1045,21 @@ static void ach_flush(int force);
 
 static int menu_resync;                  /* the menu was closed: the timer clock must not try to make up the time spent in it */
 
-static void menu_event(MenuKey k)
+/* the pointer is shown in a window, and over the full screen only while the menu is open (nothing is clicked in the game) */
+static void sync_cursor(void)
 {
-    int was_open = menu_is_open(&menu);
+    if (!fullscreen || menu_is_open(&menu)) {
+        while (ShowCursor(TRUE) < 0) {
+        }
+    } else {
+        while (ShowCursor(FALSE) >= 0) {
+        }
+    }
+}
 
-    menu_key(&menu, k);
+/* what the front end does after the menu took a key or a click */
+static void menu_settled(int was_open)
+{
     if (menu.quit) {
         quit = 1;
     }
@@ -1065,8 +1093,59 @@ static void menu_event(MenuKey k)
             next_tick_ns = 0;
         }
     }
+    sync_cursor();
     menu_dirty = 1;
     settings_save_if_changed();
+}
+
+static void menu_event(MenuKey k)
+{
+    int was_open = menu_is_open(&menu);
+
+    menu_key(&menu, k);
+    menu_settled(was_open);
+}
+
+/* C7: the mouse in the menu. Moving over an item marks it, the left button does what Enter does (on a value the half of the row decides: Left or Right), the right
+ * button goes back, the wheel moves the mark. The places of the items are those of the last drawing (hit_rects), found in the picture through the layout. */
+static void menu_mouse(UINT msg, WPARAM wp, LPARAM lp)
+{
+    RECT cr;
+    DisplayRect r;
+    int px, py, i, item = -1, half = 0, was_open = menu_is_open(&menu);
+
+    if (msg == WM_MOUSEWHEEL) {
+        menu_event((short)HIWORD(wp) > 0 ? MK_UP : MK_DOWN);
+        return;
+    }
+    if (msg == WM_RBUTTONDOWN) {
+        menu_event(MK_BACK);
+        return;
+    }
+    GetClientRect(hwnd, &cr);
+    layout((int)cr.right, (int)cr.bottom, &r);
+    if (r.w <= 0 || r.h <= 0) {
+        return;
+    }
+    px = (int)(((long)(short)LOWORD(lp) - r.x) * RENDER_W / r.w);
+    py = (int)(((long)(short)HIWORD(lp) - r.y) * RENDER_H / r.h);
+    for (i = 0; i < hit_count; i++) {
+        const HitRect *h = &hit_rects[i];
+
+        if (px >= h->x && px < h->x + h->w && py >= h->y && py < h->y + h->h) {
+            item = h->item;
+            half = px >= h->x + h->w / 2;
+        }
+    }
+    if (msg == WM_MOUSEMOVE) {
+        if (menu_pointer_move(&menu, item)) {
+            menu_dirty = 1;
+        }
+        return;
+    }
+    if (menu_pointer_click(&menu, item, half)) {
+        menu_settled(was_open);
+    }
 }
 
 static int menu_key_of(unsigned vk, MenuKey *k)
@@ -1219,6 +1298,15 @@ static LRESULT CALLBACK wnd_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
     case WM_KILLFOCUS:
         memset(key_down, 0, sizeof key_down);                  /* a key released while another window had the focus */
         return 0;
+    case WM_MOUSEMOVE:
+    case WM_LBUTTONDOWN:
+    case WM_RBUTTONDOWN:
+    case WM_MOUSEWHEEL:
+        if (menu_is_open(&menu) && !opt.exact) {
+            menu_mouse(msg, wp, lp);
+            return 0;
+        }
+        break;
     case WM_ERASEBKGND:
         return 1;
     case WM_PAINT: {
@@ -1900,6 +1988,7 @@ static void draw_controls(void)
         if (menu.cursor == 0) {
             put_text(bx + 8, by + 21, ">", 255, 210, 60);
         }
+        hit_add(bx, by + 18, bw, 14, 0);
     }
     ry = by + 38;
     for (i = 0; i < nr; i++, ry += 15) {
@@ -1923,7 +2012,11 @@ static void draw_controls(void)
         if (sel) {
             put_text(bx + 8, ry, ">", 255, 210, 60);
         }
+        if (ok) {
+            hit_add(bx, ry - 3, bw, 14, i + 1);
+        }
     }
+    hit_add(bx, ry - 3, bw, 14, 4);
     put_text(bx + (bw - 4 * 8) / 2, ry, "BACK", menu.cursor == 4 ? 255u : 150u, menu.cursor == 4 ? 255u : 150u, menu.cursor == 4 ? 255u : 150u);
     if (menu.cursor == 4) {
         put_text(bx + 8, ry, ">", 255, 210, 60);
@@ -1954,6 +2047,7 @@ static void draw_achievements(void)
         int e = ach_has(&ach, i), sel = i == cur, x, k;
         const char *nm = (ach_defs[i].hidden && !e) ? "???" : ach_defs[i].name;
 
+        hit_add(bx, y - 2, bw, 12, i);
         if (sel) {
             put_text(bx + 8, y, ">", 255, 210, 60);
         }
@@ -1992,8 +2086,9 @@ static void draw_achievements(void)
 static void draw_menu(void)
 {
     MenuLine l[MENU_MAX_LINES];
-    int n, i, widest = 0, bx, by, bw, bh;
+    int n, i, widest = 0, bx, by, bw, bh, items_seen;
 
+    hit_count = 0;
     if (menu.screen == MENU_CONTROLS) {
         draw_controls();
         return;
@@ -2018,9 +2113,15 @@ static void draw_menu(void)
     bx = (RENDER_W - bw) / 2;
     by = (RENDER_H - bh) / 2;
     draw_panel(bx, by, bw, bh);
-    for (i = 0; i < n; i++) {
+    for (i = 0, items_seen = 0; i < n; i++) {
         int len = (int)strlen(l[i].text), tx = bx + (bw - len * 8) / 2, ty = by + 10 + i * 14;
 
+        if (l[i].item) {
+            if (!l[i].disabled) {
+                hit_add(bx, ty - 3, bw, 14, items_seen);
+            }
+            items_seen++;
+        }
         if (l[i].heading) {
             put_text(tx, ty, l[i].text, 255, 210, 60);
         } else if (l[i].selected) {
