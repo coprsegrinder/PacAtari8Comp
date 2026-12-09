@@ -1063,6 +1063,12 @@ static void menu_settled(int was_open)
     if (menu.quit) {
         quit = 1;
     }
+    if (menu.new_game) {                                      /* New Game: the machine starts again at the title screen (the console's power-on); the high score and the achievements stay */
+        menu.new_game = 0;
+        (void)shell_highscore_save(&shell);
+        shell_init(&shell, ram_image + 0x3000, (uint32_t)(pm_time_ns() & 0xFFFFFFFFu) | 1u, 0);
+        (void)shell_highscore_load(&shell);
+    }
     if (menu.changed) {
         menu.changed = 0;
         swap_ema_ms = -1.0;                                   /* window or fullscreen: whether the swap waits is found out again */
@@ -2304,7 +2310,7 @@ static void mt_build(void)
         mt_add(OP_FRAMES, 300, 0);
         mt_add(OP_CHECK, CK_CRT_SET, 2);
         mt_add(OP_WAIT, 1500, 0);
-        mt_key(VK_ESCAPE); mt_key(VK_DOWN); mt_key(VK_RETURN);
+        mt_key(VK_ESCAPE); mt_key(VK_DOWN); mt_key(VK_DOWN); mt_key(VK_RETURN);   /* (New Game is the second row, Graphics Options the third) */
         mt_key(VK_DOWN); mt_key(VK_DOWN); mt_key(VK_DOWN);
         mt_add(OP_WAIT, 600, 0);
         mt_add(OP_CHECK, CK_DUMP, 2);
@@ -2343,6 +2349,7 @@ static void mt_build(void)
         mt_key(VK_DOWN);
         mt_key(VK_DOWN);
         mt_key(VK_DOWN);
+        mt_key(VK_DOWN);
         mt_key(VK_RETURN);
         mt_add(OP_CHECK, CK_SCREEN, MENU_ACH);
         mt_add(OP_CHECK, CK_ACH, 1);
@@ -2354,6 +2361,7 @@ static void mt_build(void)
         mt_add(OP_WAIT, 600, 0);
         mt_add(OP_CHECK, CK_SAVED, 0);
         mt_key(VK_ESCAPE);
+        mt_key(VK_DOWN);
         mt_key(VK_DOWN);
         mt_key(VK_DOWN);
         mt_key(VK_RETURN);
@@ -2405,16 +2413,18 @@ static void mt_build(void)
     mt_add(OP_WAIT, 100, 0);
     mt_add(OP_CHECK, CK_SNAPSHOT, 0);
     mt_key(VK_UP);
-    mt_add(OP_CHECK, CK_CURSOR, 6);                    /* UP from Resume: Quit Game, the seventh item */
+    mt_add(OP_CHECK, CK_CURSOR, 7);                    /* UP from Resume: Quit Game, the eighth item */
     mt_key(VK_DOWN);
     mt_add(OP_CHECK, CK_CURSOR, 0);
     mt_key(VK_DOWN);
-    mt_add(OP_CHECK, CK_CURSOR, 1);
+    mt_add(OP_CHECK, CK_CURSOR, 1);                    /* New Game */
+    mt_key(VK_DOWN);
+    mt_add(OP_CHECK, CK_CURSOR, 2);
     mt_key(VK_RETURN);                                 /* Graphics Options */
     mt_add(OP_CHECK, CK_SCREEN, MENU_GRAPHICS);
     mt_key(VK_ESCAPE);                                 /* ESC: back to the main menu, on Graphics Options */
     mt_add(OP_CHECK, CK_SCREEN, MENU_MAIN);
-    mt_add(OP_CHECK, CK_CURSOR, 1);
+    mt_add(OP_CHECK, CK_CURSOR, 2);
     mt_key(VK_RETURN);
     mt_add(OP_CHECK, CK_SCREEN, MENU_GRAPHICS);
     mt_add(OP_CHECK, CK_MODE, 0);
@@ -2462,6 +2472,7 @@ static void mt_build(void)
         mt_add(OP_CHECK, CK_FPS_END, i % menu_fps_count);
         mt_key(VK_ESCAPE);                             /* back to the FPS item of the graphics options */
         mt_key(VK_DOWN);
+        mt_key(VK_DOWN);
         mt_key(VK_RETURN);
         mt_key(VK_DOWN);
         mt_key(VK_DOWN);
@@ -2483,6 +2494,7 @@ static void mt_build(void)
         mt_add(OP_WAIT, 300, 0);
         mt_add(OP_CHECK, CK_CRT, i % 4);
         mt_key(VK_ESCAPE);
+        mt_key(VK_DOWN);
         mt_key(VK_DOWN);
         mt_key(VK_RETURN);
         mt_key(VK_DOWN);
@@ -2507,7 +2519,8 @@ static void mt_build(void)
     mt_key(VK_DOWN);
     mt_key(VK_DOWN);
     mt_key(VK_DOWN);
-    mt_add(OP_CHECK, CK_CURSOR, 3);
+    mt_key(VK_DOWN);
+    mt_add(OP_CHECK, CK_CURSOR, 4);
     mt_key(VK_RETURN);
     mt_add(OP_CHECK, CK_SCREEN, MENU_CONTROLS);
     mt_add(OP_CHECK, CK_CONTROLS, 0);                  /* the page shows the keyboard here (no pad), and its picture holds the icons */
@@ -2525,7 +2538,7 @@ static void mt_build(void)
     mt_add(OP_CHECK, CK_FROZEN, 0);
     mt_key(VK_ESCAPE);                                 /* ESC: back to the main menu, on Controls */
     mt_add(OP_CHECK, CK_SCREEN, MENU_MAIN);
-    mt_add(OP_CHECK, CK_CURSOR, 3);
+    mt_add(OP_CHECK, CK_CURSOR, 4);
     mt_key(VK_DOWN);                                   /* the Achievements page: the list, a page at a time */
     mt_key(VK_RETURN);
     mt_add(OP_CHECK, CK_SCREEN, MENU_ACH);
@@ -2541,7 +2554,7 @@ static void mt_build(void)
     mt_add(OP_CHECK, CK_FROZEN, 0);
     mt_key(VK_ESCAPE);
     mt_add(OP_CHECK, CK_SCREEN, MENU_MAIN);
-    mt_add(OP_CHECK, CK_CURSOR, 4);
+    mt_add(OP_CHECK, CK_CURSOR, 5);
     mt_key(VK_UP);                                     /* the Sound page: Master Volume, Mute, Output Filter, Back */
     mt_key(VK_UP);
     mt_key(VK_RETURN);
@@ -2571,14 +2584,14 @@ static void mt_build(void)
     mt_add(OP_CHECK, CK_SOUND, 1001);
     mt_key(VK_ESCAPE);
     mt_add(OP_CHECK, CK_SCREEN, MENU_MAIN);
-    mt_add(OP_CHECK, CK_CURSOR, 2);
+    mt_add(OP_CHECK, CK_CURSOR, 3);
     mt_key(VK_ESCAPE);
     mt_add(OP_CHECK, CK_SCREEN, MENU_CLOSED);
     mt_add(OP_WAIT, 600, 0);
     mt_add(OP_CHECK, CK_RUNNING, 0);
     mt_key(VK_ESCAPE);                                 /* Quit Game */
     mt_key(VK_UP);
-    mt_add(OP_CHECK, CK_CURSOR, 6);
+    mt_add(OP_CHECK, CK_CURSOR, 7);
     mt_key(VK_RETURN);                                 /* it asks first, on NO */
     mt_add(OP_CHECK, CK_SCREEN, MENU_ASK);
     mt_add(OP_CHECK, CK_CURSOR, 0);

@@ -72,7 +72,7 @@ The game itself - its rules, speed, sounds, ghosts, levels - is the original's, 
 - A **Sound page**: master volume (an audio taper, in steps of 10 %), mute, and an output filter: Off (the raw chip), Soft (the default) or Warm (a small TV speaker).
 
 **Around the game**
-- A **pause menu** (Esc, or Menu + View on a pad; the game is paused while it is open) with Resume, Graphics Options, Controls, Achievements, Sound and Quit; F1 shows the function keys.
+- A **pause menu** (Esc, or Menu + View on a pad; the game is paused while it is open) with Resume, New Game (asks first; the machine starts again at the title screen, the high score and the achievements stay), Graphics Options, Sound, Controls, Achievements, Restore Defaults and Quit Game; F1 shows the function keys.
 - **27 achievements** (three of them hidden) found by watching the game's state: firsts, ghost combos, a board cleared without dying, score and level tiers, a 15-minute game, lifetime totals. A toast, a chime and a gold flash on the pad's light bar tell you. Score and level achievements count only in games started at level 1. They are kept in a **sealed file**: one edited by hand is put aside.
 - **Everything you set is remembered**, in text files in the game folder.
 

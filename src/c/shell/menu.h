@@ -46,6 +46,7 @@ extern const int menu_crt_count;
 typedef enum MenuScreen { MENU_CLOSED = 0, MENU_MAIN = 1, MENU_GRAPHICS = 2, MENU_HELP = 3, MENU_CONTROLS = 4, MENU_SOUND = 5, MENU_ACH = 6, MENU_ASK = 7, MENU_KEYS = 8 } MenuScreen;   /* MENU_ASK: "Exit game?" or "Restore defaults?" (Menu.ask), the cursor on NO (0) or YES (1) */
 #define MENU_ASK_QUIT 0
 #define MENU_ASK_RESTORE 1
+#define MENU_ASK_NEWGAME 2
 #define MENU_ACH_PAGE 8        /* the achievements page moves by this many at a time with left and right (and shows this many rows) */
 
 /* the keys the menu understands (the front end maps keyboard and pad onto them) */
@@ -62,7 +63,7 @@ typedef struct Menu {
     int fps;                     /* index into menu_fps_values */
     int monitor_hz;              /* the monitor's refresh rate, set by the front end (0: not known) */
     int monitor_w, monitor_h;    /* the monitor's size, set by the front end (0: not known): "Restore Defaults" goes back to the resolution of the list that is nearest to it */
-    int ask;                     /* what MENU_ASK asks: MENU_ASK_QUIT or MENU_ASK_RESTORE */
+    int ask;                     /* what MENU_ASK asks: MENU_ASK_QUIT, MENU_ASK_RESTORE or MENU_ASK_NEWGAME */
     int fps_changed;             /* set when the FPS changed: the front end applies it and clears this */
     int crt;                     /* index into menu_crt_names: 0 off */
     int crt_changed;             /* set when the CRT shader changed: the front end applies it and clears this */
@@ -83,6 +84,7 @@ typedef struct Menu {
     int device;                  /* ControlDevice (controls.h) the Controls page shows: set by the front end to the keyboard or the pad the player used last */
     int help_from;               /* the screen the help was opened from (MENU_CLOSED: the game), where closing it goes back to */
     int quit;                    /* set by Quit Game */
+    int new_game;                /* set by New Game (YES): the front end starts the machine again at the title screen and clears this */
     int changed;                 /* set when the display mode or the resolution changed: the front end applies it and clears this */
 } Menu;
 

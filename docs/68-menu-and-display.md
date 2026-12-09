@@ -54,3 +54,6 @@ The pictures of the menu screens are made by the test (`logs/menu_main.ppm`, `lo
 
 ## The mouse in the menu (C7, 2026-12-09)
 Moving the pointer over an item marks it; the left button does what Enter does (on an item that holds a value, the left half of the row is Left and the right half is Right; on the Change keys page the half chooses which of the two keys of the action is meant); the right button goes back, as Esc; the wheel moves the mark. While the program waits for a key a click cancels the wait; on the help a click closes it. In the full screen the pointer shows while the menu is open. `menu_pointer_move` and `menu_pointer_click` (menu.c) work on the item numbers the cursor has (checked by `menu_check`); the places of the items on the picture are those of the last drawing (`hit_rects` in win_main.c), found through the layout. The window's own part (the messages and the places) is not covered by an automatic check yet.
+
+## New Game (G2, 2026-12-10)
+The second row of the main menu in every port, labelled NEW GAME. It asks first (NO is chosen); YES closes the menu and starts the machine again (`shell_init`: the console's power-on, the title screen). The high score is saved and loaded again; the achievements and the settings stay. `menu_check` covers the question; `--menutest` navigation was updated for the new row but not run in a window yet.

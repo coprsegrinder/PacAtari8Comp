@@ -21,7 +21,7 @@ const char *const menu_crt_names[] = {"OFF", "CRT-GUEST-ADVANCED-NTSC", "ZFAST-C
 const char *const menu_crt_files[] = {"", "third-party/crt-shaders/crt/crt-guest-advanced-ntsc.slangp", "third-party/crt-shaders/crt/zfast-crt-composite.slangp", "third-party/crt-shaders/crt/crt-aperture.slangp"};
 const int menu_crt_count = (int)(sizeof menu_crt_names / sizeof menu_crt_names[0]);
 
-#define MAIN_ITEMS 7        /* Resume Game, Graphics Options, Controls, Achievements, Sound, Restore Defaults, Quit Game */
+#define MAIN_ITEMS 8        /* Resume Game, New Game, Graphics Options, Sound, Controls, Achievements, Restore Defaults, Quit Game */
 #define SOUND_ITEMS 4       /* Master Volume, Mute, Output Filter, Back */
 #define GRAPHICS_ITEMS 6    /* Display Mode, Resolution, Frame Rate, CRT Filter, Pause When Left, Back */
 
@@ -237,20 +237,24 @@ void menu_key(Menu *m, MenuKey k)
             if (m->cursor == 0) {
                 m->screen = MENU_CLOSED;
             } else if (m->cursor == 1) {
-                m->screen = MENU_GRAPHICS;
+                m->screen = MENU_ASK;                      /* "New Game", "Restore Defaults" and "Quit Game" ask first; the cursor starts on NO */
+                m->ask = MENU_ASK_NEWGAME;
                 m->cursor = 0;
             } else if (m->cursor == 2) {
-                m->screen = MENU_SOUND;
+                m->screen = MENU_GRAPHICS;
                 m->cursor = 0;
             } else if (m->cursor == 3) {
-                m->screen = MENU_CONTROLS;
+                m->screen = MENU_SOUND;
                 m->cursor = 0;
             } else if (m->cursor == 4) {
+                m->screen = MENU_CONTROLS;
+                m->cursor = 0;
+            } else if (m->cursor == 5) {
                 m->screen = MENU_ACH;
                 m->cursor = 0;
             } else {
-                m->screen = MENU_ASK;                      /* "Restore Defaults" and "Quit Game" ask first; the cursor starts on NO */
-                m->ask = m->cursor == 5 ? MENU_ASK_RESTORE : MENU_ASK_QUIT;
+                m->screen = MENU_ASK;
+                m->ask = m->cursor == 6 ? MENU_ASK_RESTORE : MENU_ASK_QUIT;
                 m->cursor = 0;
             }
             break;
@@ -269,17 +273,20 @@ void menu_key(Menu *m, MenuKey k)
             break;
         case MK_BACK:
             m->screen = MENU_MAIN;
-            m->cursor = m->ask == MENU_ASK_RESTORE ? 5 : 6;
+            m->cursor = m->ask == MENU_ASK_NEWGAME ? 1 : m->ask == MENU_ASK_RESTORE ? 6 : 7;
             break;
         case MK_SELECT:
             if (m->cursor == 1 && m->ask == MENU_ASK_QUIT) {
                 m->quit = 1;
+            } else if (m->cursor == 1 && m->ask == MENU_ASK_NEWGAME) {
+                m->new_game = 1;
+                m->screen = MENU_CLOSED;                   /* the game starts over: the menu closes */
             } else {
                 if (m->cursor == 1) {
                     menu_restore_defaults(m);
                 }
                 m->screen = MENU_MAIN;
-                m->cursor = m->ask == MENU_ASK_RESTORE ? 5 : 6;
+                m->cursor = m->ask == MENU_ASK_NEWGAME ? 1 : m->ask == MENU_ASK_RESTORE ? 6 : 7;
             }
             break;
         default:
@@ -303,7 +310,7 @@ void menu_key(Menu *m, MenuKey k)
             break;
         case MK_BACK:
             m->screen = MENU_MAIN;
-            m->cursor = 4;
+            m->cursor = 5;
             break;
         default:
             break;
@@ -333,12 +340,12 @@ void menu_key(Menu *m, MenuKey k)
                 m->sound_filter = (m->sound_filter + (k == MK_LEFT ? 2 : 1)) % 3;
             } else if (k == MK_SELECT) {                   /* the Back row */
                 m->screen = MENU_MAIN;
-                m->cursor = 2;
+                m->cursor = 3;
             }
             break;
         case MK_BACK:
             m->screen = MENU_MAIN;
-            m->cursor = 2;
+            m->cursor = 3;
             break;
         default:
             break;
@@ -410,14 +417,14 @@ void menu_key(Menu *m, MenuKey k)
                 m->vibration = (m->vibration + (k == MK_LEFT ? 2 : 1)) % 3;
             } else if (m->cursor == 4 && k == MK_SELECT) {                 /* the Back row */
                 m->screen = MENU_MAIN;
-                m->cursor = 3;
+                m->cursor = 4;
             } else if (m->cursor == 3 && m->bar_ok) {
                 m->lightbar = m->lightbar ? 0 : 2;       /* off, on */
             }
             break;
         case MK_BACK:
             m->screen = MENU_MAIN;
-            m->cursor = 3;
+            m->cursor = 4;
             break;
         default:
             break;
@@ -433,7 +440,7 @@ void menu_key(Menu *m, MenuKey k)
         break;
     case MK_BACK:
         m->screen = MENU_MAIN;
-        m->cursor = 1;                                    /* back on "Graphics Options" */
+        m->cursor = 2;                                    /* back on "Graphics Options" */
         break;
     case MK_LEFT:
     case MK_RIGHT:
@@ -450,7 +457,7 @@ void menu_key(Menu *m, MenuKey k)
             m->pause_away = !m->pause_away;
         } else if (k == MK_SELECT) {                      /* the Back row */
             m->screen = MENU_MAIN;
-            m->cursor = 1;
+            m->cursor = 2;
         }
         break;
     default:
@@ -544,24 +551,25 @@ int menu_lines(const Menu *m, MenuLine out[MENU_MAX_LINES])
         put_line(&out[n++], "PAUSED", 1, 0, 0);
         put_line(&out[n++], "", 0, 0, 0);
         put_line(&out[n++], "RESUME", 0, 1, m->cursor == 0);
-        put_line(&out[n++], "GRAPHICS OPTIONS", 0, 1, m->cursor == 1);
-        put_line(&out[n++], "SOUND", 0, 1, m->cursor == 2);
-        put_line(&out[n++], "CONTROLS", 0, 1, m->cursor == 3);
-        put_line(&out[n++], "ACHIEVEMENTS", 0, 1, m->cursor == 4);
-        put_line(&out[n++], "RESTORE DEFAULTS", 0, 1, m->cursor == 5);
-        put_line(&out[n++], "QUIT GAME", 0, 1, m->cursor == 6);
+        put_line(&out[n++], "NEW GAME", 0, 1, m->cursor == 1);
+        put_line(&out[n++], "GRAPHICS OPTIONS", 0, 1, m->cursor == 2);
+        put_line(&out[n++], "SOUND", 0, 1, m->cursor == 3);
+        put_line(&out[n++], "CONTROLS", 0, 1, m->cursor == 4);
+        put_line(&out[n++], "ACHIEVEMENTS", 0, 1, m->cursor == 5);
+        put_line(&out[n++], "RESTORE DEFAULTS", 0, 1, m->cursor == 6);
+        put_line(&out[n++], "QUIT GAME", 0, 1, m->cursor == 7);
         put_line(&out[n++], "", 0, 0, 0);
         put_line(&out[n++], "ESC: RESUME", 0, 0, 0);
     } else if (m->screen == MENU_ASK) {
-        int quit = m->ask == MENU_ASK_QUIT;
+        int quit = m->ask == MENU_ASK_QUIT, fresh = m->ask == MENU_ASK_NEWGAME;
 
-        put_line(&out[n++], quit ? "QUIT GAME?" : "RESTORE DEFAULTS?", 1, 0, 0);
+        put_line(&out[n++], quit ? "QUIT GAME?" : fresh ? "NEW GAME?" : "RESTORE DEFAULTS?", 1, 0, 0);
         put_line(&out[n++], "", 0, 0, 0);
-        put_line(&out[n++], quit ? "THE GAME IN PROGRESS IS LOST" : "EVERY SETTING GOES BACK TO ITS STANDARD VALUE", 0, 0, 0);
-        put_line(&out[n++], quit ? "SETTINGS AND ACHIEVEMENTS ARE SAVED" : "THE GAME AND THE ACHIEVEMENTS ARE NOT TOUCHED", 0, 0, 0);
+        put_line(&out[n++], quit || fresh ? "THE GAME IN PROGRESS IS LOST" : "EVERY SETTING GOES BACK TO ITS STANDARD VALUE", 0, 0, 0);
+        put_line(&out[n++], quit ? "SETTINGS AND ACHIEVEMENTS ARE SAVED" : fresh ? "THE ACHIEVEMENTS ARE KEPT" : "THE GAME AND THE ACHIEVEMENTS ARE NOT TOUCHED", 0, 0, 0);
         put_line(&out[n++], "", 0, 0, 0);
         put_line(&out[n++], "NO", 0, 1, m->cursor == 0);
-        put_line(&out[n++], quit ? "YES, QUIT" : "YES, RESTORE", 0, 1, m->cursor == 1);
+        put_line(&out[n++], quit ? "YES, QUIT" : fresh ? "YES, NEW GAME" : "YES, RESTORE", 0, 1, m->cursor == 1);
         put_line(&out[n++], "", 0, 0, 0);
         put_line(&out[n++], "ESC: BACK", 0, 0, 0);
     } else if (m->screen == MENU_HELP) {                   /* the function keys and what they do; the lines are as wide as each other so that centring lines them up */

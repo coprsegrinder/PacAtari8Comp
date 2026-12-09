@@ -37,14 +37,15 @@ static void test_navigation(void)
 
     menu_key(&m, MK_BACK);
     menu_key(&m, MK_UP);                                   /* wraps to Quit Game */
-    CHECK(m.cursor == 6);
+    CHECK(m.cursor == 7);
     menu_key(&m, MK_DOWN);
     CHECK(m.cursor == 0);
+    menu_key(&m, MK_DOWN);
     menu_key(&m, MK_DOWN);
     menu_key(&m, MK_SELECT);                               /* Graphics Options */
     CHECK(m.screen == MENU_GRAPHICS && m.cursor == 0);
     menu_key(&m, MK_BACK);                                 /* ESC goes back to the main menu, on Graphics Options */
-    CHECK(m.screen == MENU_MAIN && m.cursor == 1);
+    CHECK(m.screen == MENU_MAIN && m.cursor == 2);
     menu_key(&m, MK_SELECT);
     menu_key(&m, MK_BACK);
     menu_key(&m, MK_BACK);                                 /* and ESC again resumes */
@@ -55,10 +56,10 @@ static void test_navigation(void)
     menu_key(&m, MK_SELECT);                               /* Quit Game asks first, on NO */
     CHECK(m.screen == MENU_ASK && m.ask == MENU_ASK_QUIT && m.cursor == 0 && !m.quit);
     menu_key(&m, MK_SELECT);                               /* NO: back on Quit Game */
-    CHECK(m.screen == MENU_MAIN && m.cursor == 6 && !m.quit);
+    CHECK(m.screen == MENU_MAIN && m.cursor == 7 && !m.quit);
     menu_key(&m, MK_SELECT);
     menu_key(&m, MK_BACK);                                 /* ESC: back as well */
-    CHECK(m.screen == MENU_MAIN && m.cursor == 6 && !m.quit);
+    CHECK(m.screen == MENU_MAIN && m.cursor == 7 && !m.quit);
     menu_key(&m, MK_SELECT);
     menu_key(&m, MK_UP);                                   /* any direction changes the answer */
     CHECK(m.cursor == 1);
@@ -88,7 +89,7 @@ static void test_navigation(void)
         menu_key(&r, MK_BACK);
         menu_key(&r, MK_UP);
         menu_key(&r, MK_UP);
-        CHECK(r.cursor == 5);
+        CHECK(r.cursor == 6);
         menu_key(&r, MK_SELECT);
         CHECK(r.screen == MENU_ASK && r.ask == MENU_ASK_RESTORE && r.cursor == 0 && r.sound_volume == 3);
         rn = menu_lines(&r, rl);
@@ -97,11 +98,11 @@ static void test_navigation(void)
         }
         CHECK(shown == 1);
         menu_key(&r, MK_SELECT);                           /* NO: nothing changes */
-        CHECK(r.screen == MENU_MAIN && r.cursor == 5 && r.sound_volume == 3 && r.crt == 1 && !r.changed);
+        CHECK(r.screen == MENU_MAIN && r.cursor == 6 && r.sound_volume == 3 && r.crt == 1 && !r.changed);
         menu_key(&r, MK_SELECT);
         menu_key(&r, MK_DOWN);
         menu_key(&r, MK_SELECT);                           /* YES */
-        CHECK(r.screen == MENU_MAIN && r.cursor == 5 && !r.quit);
+        CHECK(r.screen == MENU_MAIN && r.cursor == 6 && !r.quit);
         CHECK(r.fullscreen == 1 && r.res == menu_res_nearest(1920, 1080) && r.fps == menu_fps_nearest(144) && r.crt == 0);
         CHECK(r.vibration == 2 && r.lightbar == 2 && r.sound_volume == 10 && !r.sound_mute && r.sound_filter == 1 && r.pause_away == 1);
         CHECK(r.changed && r.fps_changed && r.crt_changed);
@@ -110,6 +111,7 @@ static void test_navigation(void)
 
     menu_init(&m, 0, 5, 0, 0);                             /* the display mode */
     menu_key(&m, MK_BACK);
+    menu_key(&m, MK_DOWN);
     menu_key(&m, MK_DOWN);
     menu_key(&m, MK_SELECT);
     menu_key(&m, MK_RIGHT);
@@ -130,6 +132,7 @@ static void test_navigation(void)
     menu_init(&m, 0, -1, 1152, 720);                       /* a window size from the command line is not in the list */
     CHECK(m.res == -1);
     menu_key(&m, MK_BACK);
+    menu_key(&m, MK_DOWN);
     menu_key(&m, MK_DOWN);
     menu_key(&m, MK_SELECT);
     menu_key(&m, MK_DOWN);
@@ -167,6 +170,7 @@ static void test_fps(void)
     m.fps = menu_fps_nearest(180);
     CHECK(menu_fps(&m) == 180);
     menu_key(&m, MK_BACK);
+    menu_key(&m, MK_DOWN);
     menu_key(&m, MK_DOWN);
     menu_key(&m, MK_SELECT);                               /* the graphics options */
     menu_key(&m, MK_DOWN);
@@ -225,6 +229,7 @@ static void test_crt(void)
     menu_init(&m, 0, 5, 0, 0);
     CHECK(m.crt == 0 && !m.crt_changed);                    /* off to start with */
     menu_key(&m, MK_BACK);
+    menu_key(&m, MK_DOWN);
     menu_key(&m, MK_DOWN);
     menu_key(&m, MK_SELECT);
     menu_key(&m, MK_DOWN);
@@ -292,10 +297,11 @@ static void test_help(void)
     CHECK(m.screen == MENU_CLOSED);
     menu_key(&m, MK_BACK);                                 /* from the pause menu: back to the pause menu, on the same item */
     menu_key(&m, MK_DOWN);
+    menu_key(&m, MK_DOWN);
     menu_key(&m, MK_HELP);
     CHECK(m.screen == MENU_HELP);
     menu_key(&m, MK_SELECT);
-    CHECK(m.screen == MENU_MAIN && m.cursor == 1);
+    CHECK(m.screen == MENU_MAIN && m.cursor == 2);
     menu_key(&m, MK_SELECT);                               /* from the graphics options */
     menu_key(&m, MK_DOWN);
     menu_key(&m, MK_HELP);
@@ -327,6 +333,7 @@ static void test_controls_page(void)
 
     menu_init(&m, 0, 5, 0, 0);
     menu_key(&m, MK_BACK);
+    menu_key(&m, MK_DOWN);
     menu_key(&m, MK_DOWN);
     menu_key(&m, MK_DOWN);
     menu_key(&m, MK_DOWN);
@@ -393,18 +400,18 @@ static void test_controls_page(void)
     menu_key(&m, MK_HELP);
     CHECK(m.screen == MENU_CONTROLS);
     menu_key(&m, MK_BACK);                                 /* back to the main menu, on Controls */
-    CHECK(m.screen == MENU_MAIN && m.cursor == 3);
+    CHECK(m.screen == MENU_MAIN && m.cursor == 4);
     menu_key(&m, MK_DOWN);
     menu_key(&m, MK_SELECT);                               /* the Achievements page, the Sound page, then Quit Game is still the last item */
     CHECK(m.screen == MENU_ACH);
     menu_key(&m, MK_BACK);
-    CHECK(m.screen == MENU_MAIN && m.cursor == 4);
+    CHECK(m.screen == MENU_MAIN && m.cursor == 5);
     menu_key(&m, MK_UP);
     menu_key(&m, MK_UP);
     menu_key(&m, MK_SELECT);
     CHECK(m.screen == MENU_SOUND);
     menu_key(&m, MK_BACK);
-    CHECK(m.screen == MENU_MAIN && m.cursor == 2);
+    CHECK(m.screen == MENU_MAIN && m.cursor == 3);
     for (i = 0; i < 4; i++) {
         menu_key(&m, MK_DOWN);                             /* past Restore Defaults to Quit Game, which asks: YES */
     }
@@ -509,6 +516,7 @@ static void test_ach_page(void)
     menu_key(&m, MK_DOWN);
     menu_key(&m, MK_DOWN);
     menu_key(&m, MK_DOWN);
+    menu_key(&m, MK_DOWN);
     menu_key(&m, MK_SELECT);                               /* Achievements, after Controls */
     CHECK(m.screen == MENU_ACH && m.cursor == 0 && !m.changed && !m.quit);
     n = menu_lines(&m, l);
@@ -537,7 +545,7 @@ static void test_ach_page(void)
     menu_key(&m, MK_HELP);
     CHECK(m.screen == MENU_ACH);
     menu_key(&m, MK_BACK);                                 /* back to the main menu, on Achievements */
-    CHECK(m.screen == MENU_MAIN && m.cursor == 4);
+    CHECK(m.screen == MENU_MAIN && m.cursor == 5);
 }
 
 static void test_sound_page(void)
@@ -549,6 +557,7 @@ static void test_sound_page(void)
     menu_init(&m, 0, 5, 0, 0);
     CHECK(m.sound_volume == 10 && m.sound_mute == 0 && m.sound_filter == 1);
     menu_key(&m, MK_BACK);
+    menu_key(&m, MK_DOWN);
     menu_key(&m, MK_DOWN);
     menu_key(&m, MK_DOWN);
     menu_key(&m, MK_SELECT);                               /* Sound */
@@ -600,7 +609,7 @@ static void test_sound_page(void)
     menu_key(&m, MK_HELP);
     CHECK(m.screen == MENU_SOUND);
     menu_key(&m, MK_BACK);                                 /* back to the main menu, on Sound */
-    CHECK(m.screen == MENU_MAIN && m.cursor == 2 && m.sound_filter == 2 && m.sound_volume == 2);
+    CHECK(m.screen == MENU_MAIN && m.cursor == 3 && m.sound_filter == 2 && m.sound_volume == 2);
 }
 
 static void test_text(void)
@@ -617,8 +626,9 @@ static void test_text(void)
         items += l[i].item;
         sel += l[i].selected;
     }
-    CHECK(n > 0 && items == 7 && sel == 1);
-    CHECK(strstr(l[2].text, "RESUME") && strstr(l[3].text, "GRAPHICS OPTIONS") && strstr(l[4].text, "SOUND") && strstr(l[5].text, "CONTROLS") && strstr(l[6].text, "ACHIEVEMENTS") && strstr(l[7].text, "RESTORE DEFAULTS") && strstr(l[8].text, "QUIT GAME"));
+    CHECK(n > 0 && items == 8 && sel == 1);
+    CHECK(strstr(l[2].text, "RESUME") && strstr(l[3].text, "NEW GAME") && strstr(l[4].text, "GRAPHICS OPTIONS") && strstr(l[5].text, "SOUND") && strstr(l[6].text, "CONTROLS") && strstr(l[7].text, "ACHIEVEMENTS") && strstr(l[8].text, "RESTORE DEFAULTS") && strstr(l[9].text, "QUIT GAME"));
+    menu_key(&m, MK_DOWN);
     menu_key(&m, MK_DOWN);
     menu_key(&m, MK_SELECT);
     n = menu_lines(&m, l);
@@ -705,6 +715,38 @@ static void test_fit(void)
     CHECK(r.w == 1000 && r.h == 625 && r.y == 187);
 }
 
+/* New Game: the second row of the main menu; it asks first (NO), YES sets new_game for the front end and closes the menu */
+static void test_new_game(void)
+{
+    Menu m;
+    MenuLine l[MENU_MAX_LINES];
+    int n, i, found = 0;
+
+    menu_init(&m, 0, 5, 0, 0);
+    menu_key(&m, MK_BACK);
+    menu_key(&m, MK_DOWN);
+    CHECK(m.cursor == 1);
+    menu_key(&m, MK_SELECT);
+    CHECK(m.screen == MENU_ASK && m.ask == MENU_ASK_NEWGAME && m.cursor == 0 && !m.new_game);
+    n = menu_lines(&m, l);
+    for (i = 0; i < n; i++) {
+        found += strstr(l[i].text, "NEW GAME?") != NULL;
+    }
+    CHECK(found == 1);
+    menu_key(&m, MK_SELECT);                               /* NO: back on New Game */
+    CHECK(m.screen == MENU_MAIN && m.cursor == 1 && !m.new_game);
+    menu_key(&m, MK_SELECT);
+    menu_key(&m, MK_BACK);                                 /* ESC: back as well */
+    CHECK(m.screen == MENU_MAIN && m.cursor == 1 && !m.new_game);
+    menu_key(&m, MK_SELECT);
+    menu_key(&m, MK_DOWN);                                 /* YES */
+    menu_key(&m, MK_SELECT);
+    CHECK(m.new_game == 1 && !menu_is_open(&m) && !m.quit);
+    m.new_game = 0;
+    menu_key(&m, MK_BACK);                                 /* the menu opens on Resume again */
+    CHECK(m.screen == MENU_MAIN && m.cursor == 0);
+}
+
 /* C7: the mouse (menu_pointer_move, menu_pointer_click) */
 static void test_pointer(void)
 {
@@ -713,8 +755,8 @@ static void test_pointer(void)
     menu_init(&m, 0, 5, 0, 0);
     menu_key(&m, MK_BACK);                                 /* the main menu, on Resume */
     CHECK(menu_pointer_move(&m, 3) && m.cursor == 3);
-    CHECK(!menu_pointer_move(&m, 7) && !menu_pointer_move(&m, -1) && m.cursor == 3);   /* seven items: 0 to 6 */
-    CHECK(menu_pointer_click(&m, 1, 0) && m.screen == MENU_GRAPHICS && m.cursor == 0);
+    CHECK(!menu_pointer_move(&m, 8) && !menu_pointer_move(&m, -1) && m.cursor == 3);   /* seven items: 0 to 6 */
+    CHECK(menu_pointer_click(&m, 2, 0) && m.screen == MENU_GRAPHICS && m.cursor == 0);
     /* a value row: the left half is Left, the right half Right (the display mode flips either way, the resolution steps) */
     {
         int fs = m.fullscreen;
@@ -729,8 +771,8 @@ static void test_pointer(void)
         CHECK(menu_pointer_click(&m, 1, 1) && m.res != res && m.cursor == 1);
         CHECK(menu_pointer_click(&m, 1, 0) && m.res == res);
     }
-    CHECK(menu_pointer_click(&m, 5, 0) && m.screen == MENU_MAIN && m.cursor == 1);          /* Back */
-    CHECK(menu_pointer_click(&m, 2, 0) && m.screen == MENU_SOUND);
+    CHECK(menu_pointer_click(&m, 5, 0) && m.screen == MENU_MAIN && m.cursor == 2);          /* Back */
+    CHECK(menu_pointer_click(&m, 3, 0) && m.screen == MENU_SOUND);
     {
         int vol = m.sound_volume;
         CHECK(menu_pointer_click(&m, 0, 0) && m.sound_volume == vol - 1);
@@ -743,7 +785,7 @@ static void test_pointer(void)
     m.vib_ok = 0;
     m.bar_ok = 0;
     m.device = CD_KEYBOARD;
-    CHECK(menu_pointer_click(&m, 3, 0) && m.screen == MENU_CONTROLS);
+    CHECK(menu_pointer_click(&m, 4, 0) && m.screen == MENU_CONTROLS);
     CHECK(!menu_pointer_move(&m, 2) && !menu_pointer_move(&m, 3) && menu_pointer_move(&m, 1) && menu_pointer_move(&m, 4));
     CHECK(menu_pointer_click(&m, 0, 1) && m.device != CD_KEYBOARD);                      /* the Device row: Right browses the devices */
     CHECK(!menu_pointer_move(&m, 1));                                                    /* a pad's buttons are fixed */
@@ -755,14 +797,14 @@ static void test_pointer(void)
     CHECK(menu_pointer_click(&m, 2, 0) && m.key_slot == 0 && m.capturing);
     menu_key(&m, MK_BACK);
     CHECK(menu_pointer_click(&m, KA_COUNT + 1, 0) && m.screen == MENU_CONTROLS && m.cursor == 1);   /* Back */
-    CHECK(menu_pointer_click(&m, 4, 0) && m.screen == MENU_MAIN && m.cursor == 3);
+    CHECK(menu_pointer_click(&m, 4, 0) && m.screen == MENU_MAIN && m.cursor == 4);
     /* Achievements: a click only marks */
-    CHECK(menu_pointer_click(&m, 4, 0) && m.screen == MENU_ACH);
+    CHECK(menu_pointer_click(&m, 5, 0) && m.screen == MENU_ACH);
     CHECK(menu_pointer_click(&m, 5, 0) && m.screen == MENU_ACH && m.cursor == 5);
     CHECK(!menu_pointer_move(&m, ACH_COUNT));
     menu_key(&m, MK_BACK);
     /* Quit Game asks first, on NO; a click on YES quits */
-    CHECK(menu_pointer_click(&m, 6, 0) && m.screen == MENU_ASK && m.cursor == 0 && !m.quit);
+    CHECK(menu_pointer_click(&m, 7, 0) && m.screen == MENU_ASK && m.cursor == 0 && !m.quit);
     CHECK(!menu_pointer_move(&m, 2));
     CHECK(menu_pointer_click(&m, 1, 0) && m.quit);
     /* the help: a click closes it */
@@ -786,6 +828,7 @@ int main(void)
     test_text();
     test_list();
     test_fit();
+    test_new_game();
     test_pointer();
     if (failures == 0) {
         printf("menu_check: OK\n");
