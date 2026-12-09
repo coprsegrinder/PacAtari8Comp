@@ -21,7 +21,7 @@ const char *const menu_crt_names[] = {"OFF", "CRT-GUEST-ADVANCED-NTSC", "ZFAST-C
 const char *const menu_crt_files[] = {"", "third-party/crt-shaders/crt/crt-guest-advanced-ntsc.slangp", "third-party/crt-shaders/crt/zfast-crt-composite.slangp", "third-party/crt-shaders/crt/crt-aperture.slangp"};
 const int menu_crt_count = (int)(sizeof menu_crt_names / sizeof menu_crt_names[0]);
 
-#define MAIN_ITEMS 6        /* Resume Game, Graphics Options, Controls, Achievements, Sound, Quit Game */
+#define MAIN_ITEMS 7        /* Resume Game, Graphics Options, Controls, Achievements, Sound, Restore Defaults, Quit Game */
 #define SOUND_ITEMS 3       /* Master Volume, Mute, Output Filter */
 #define GRAPHICS_ITEMS 5    /* Display Mode, Resolution, FPS, CRT Shader, Pause When Left */
 
@@ -122,6 +122,33 @@ int menu_fps_nearest(int hz)
     return best;
 }
 
+/* every setting the menus keep goes back to what the first start has: borderless fullscreen in the resolution nearest the monitor's, the FPS nearest its refresh rate, no CRT shader, vibration and light bar
+ * heavy, volume 100 %, not muted, the soft output filter, pausing when the window is left.  The front end applies what changed (the flags). */
+void menu_restore_defaults(Menu *m)
+{
+    int fullscreen = m->fullscreen, res = m->res, fps = m->fps, crt = m->crt;
+
+    m->fullscreen = 1;
+    m->res = m->monitor_w > 0 ? menu_res_nearest(m->monitor_w, m->monitor_h) : MENU_DEFAULT_RES;
+    m->fps = menu_fps_nearest(m->monitor_hz);
+    m->crt = 0;
+    m->vibration = 2;
+    m->lightbar = 2;
+    m->sound_volume = 10;
+    m->sound_mute = 0;
+    m->sound_filter = 1;
+    m->pause_away = 1;
+    if (m->fullscreen != fullscreen || m->res != res) {
+        m->changed = 1;
+    }
+    if (m->fps != fps) {
+        m->fps_changed = 1;
+    }
+    if (m->crt != crt) {
+        m->crt_changed = 1;
+    }
+}
+
 static void step_crt(Menu *m, int dir)
 {
     m->crt = (m->crt + dir + menu_crt_count) % menu_crt_count;
@@ -185,7 +212,37 @@ void menu_key(Menu *m, MenuKey k)
                 m->screen = MENU_SOUND;
                 m->cursor = 0;
             } else {
+                m->screen = MENU_ASK;                      /* "Restore Defaults" and "Quit Game" ask first; the cursor starts on NO */
+                m->ask = m->cursor == 5 ? MENU_ASK_RESTORE : MENU_ASK_QUIT;
+                m->cursor = 0;
+            }
+            break;
+        default:
+            break;
+        }
+        return;
+    }
+    if (m->screen == MENU_ASK) {                           /* up, down, left and right change the answer; Enter does it (YES) or goes back (NO); ESC goes back */
+        switch (k) {
+        case MK_UP:
+        case MK_DOWN:
+        case MK_LEFT:
+        case MK_RIGHT:
+            m->cursor = 1 - m->cursor;
+            break;
+        case MK_BACK:
+            m->screen = MENU_MAIN;
+            m->cursor = m->ask == MENU_ASK_RESTORE ? 5 : 6;
+            break;
+        case MK_SELECT:
+            if (m->cursor == 1 && m->ask == MENU_ASK_QUIT) {
                 m->quit = 1;
+            } else {
+                if (m->cursor == 1) {
+                    menu_restore_defaults(m);
+                }
+                m->screen = MENU_MAIN;
+                m->cursor = m->ask == MENU_ASK_RESTORE ? 5 : 6;
             }
             break;
         default:
@@ -339,9 +396,22 @@ int menu_lines(const Menu *m, MenuLine out[MENU_MAX_LINES])
         put_line(&out[n++], "CONTROLS", 0, 1, m->cursor == 2);
         put_line(&out[n++], "ACHIEVEMENTS", 0, 1, m->cursor == 3);
         put_line(&out[n++], "SOUND", 0, 1, m->cursor == 4);
-        put_line(&out[n++], "QUIT GAME", 0, 1, m->cursor == 5);
+        put_line(&out[n++], "RESTORE DEFAULTS", 0, 1, m->cursor == 5);
+        put_line(&out[n++], "QUIT GAME", 0, 1, m->cursor == 6);
         put_line(&out[n++], "", 0, 0, 0);
         put_line(&out[n++], "ESC: RESUME", 0, 0, 0);
+    } else if (m->screen == MENU_ASK) {
+        int quit = m->ask == MENU_ASK_QUIT;
+
+        put_line(&out[n++], quit ? "QUIT GAME?" : "RESTORE DEFAULTS?", 1, 0, 0);
+        put_line(&out[n++], "", 0, 0, 0);
+        put_line(&out[n++], quit ? "THE GAME IN PROGRESS IS LOST" : "EVERY SETTING GOES BACK TO ITS STANDARD VALUE", 0, 0, 0);
+        put_line(&out[n++], quit ? "SETTINGS AND ACHIEVEMENTS ARE SAVED" : "THE GAME AND THE ACHIEVEMENTS ARE NOT TOUCHED", 0, 0, 0);
+        put_line(&out[n++], "", 0, 0, 0);
+        put_line(&out[n++], "NO", 0, 1, m->cursor == 0);
+        put_line(&out[n++], quit ? "YES, QUIT" : "YES, RESTORE", 0, 1, m->cursor == 1);
+        put_line(&out[n++], "", 0, 0, 0);
+        put_line(&out[n++], "ESC: BACK", 0, 0, 0);
     } else if (m->screen == MENU_HELP) {                   /* the function keys and what they do; the lines are as wide as each other so that centring lines them up */
         put_line(&out[n++], "FUNCTION KEYS", 1, 0, 0);
         put_line(&out[n++], "", 0, 0, 0);

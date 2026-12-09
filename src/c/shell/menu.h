@@ -41,7 +41,9 @@ extern const char *const menu_crt_files[];
 extern const int menu_crt_count;
 
 /* which screen of the menu is shown (closed: the game runs) */
-typedef enum MenuScreen { MENU_CLOSED = 0, MENU_MAIN = 1, MENU_GRAPHICS = 2, MENU_HELP = 3, MENU_CONTROLS = 4, MENU_SOUND = 5, MENU_ACH = 6 } MenuScreen;
+typedef enum MenuScreen { MENU_CLOSED = 0, MENU_MAIN = 1, MENU_GRAPHICS = 2, MENU_HELP = 3, MENU_CONTROLS = 4, MENU_SOUND = 5, MENU_ACH = 6, MENU_ASK = 7 } MenuScreen;   /* MENU_ASK: "Exit game?" or "Restore defaults?" (Menu.ask), the cursor on NO (0) or YES (1) */
+#define MENU_ASK_QUIT 0
+#define MENU_ASK_RESTORE 1
 #define MENU_ACH_PAGE 8        /* the achievements page moves by this many at a time with left and right (and shows this many rows) */
 
 /* the keys the menu understands (the front end maps keyboard and pad onto them) */
@@ -57,6 +59,8 @@ typedef struct Menu {
     int custom_w, custom_h;
     int fps;                     /* index into menu_fps_values */
     int monitor_hz;              /* the monitor's refresh rate, set by the front end (0: not known) */
+    int monitor_w, monitor_h;    /* the monitor's size, set by the front end (0: not known): "Restore Defaults" goes back to the resolution of the list that is nearest to it */
+    int ask;                     /* what MENU_ASK asks: MENU_ASK_QUIT or MENU_ASK_RESTORE */
     int fps_changed;             /* set when the FPS changed: the front end applies it and clears this */
     int crt;                     /* index into menu_crt_names: 0 off */
     int crt_changed;             /* set when the CRT shader changed: the front end applies it and clears this */
@@ -98,6 +102,8 @@ int menu_is_open(const Menu *m);
 void menu_key(Menu *m, MenuKey k);                 /* closed: only MK_BACK (ESC) and MK_HELP (F1) do anything, they open the menu and the help */
 /* "OFF", "LIGHT" or "HEAVY" for 0, 1, 2 */
 const char *menu_level_name(int level);
+/* every setting of the menus back to its first-start value; sets the changed flags for the front end to apply */
+void menu_restore_defaults(Menu *m);
 int menu_lines(const Menu *m, MenuLine out[MENU_MAX_LINES]);   /* the text to draw; returns the number of lines */
 void menu_size(const Menu *m, int *w, int *h);     /* the selected resolution */
 int menu_fps(const Menu *m);                       /* the FPS to show: MENU_FPS_NATIVE, MENU_FPS_UNCAPPED, or pictures a second */

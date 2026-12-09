@@ -2442,7 +2442,12 @@ static void mt_build(void)
     mt_add(OP_CHECK, CK_RUNNING, 0);
     mt_key(VK_ESCAPE);                                 /* Quit Game */
     mt_key(VK_UP);
-    mt_add(OP_CHECK, CK_CURSOR, 5);
+    mt_add(OP_CHECK, CK_CURSOR, 6);
+    mt_key(VK_RETURN);                                 /* it asks first, on NO */
+    mt_add(OP_CHECK, CK_SCREEN, MENU_ASK);
+    mt_add(OP_CHECK, CK_CURSOR, 0);
+    mt_key(VK_DOWN);                                   /* YES */
+    mt_add(OP_CHECK, CK_CURSOR, 1);
     mt_key(VK_RETURN);
     mt_add(OP_CHECK, CK_QUIT, 0);
 }
@@ -3233,6 +3238,8 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show)
             }
         }
         menu.monitor_hz = mhz;
+        menu.monitor_w = mw;
+        menu.monitor_h = mh;
         menu.fps = menu_fps_nearest(mhz);                       /* and the FPS that is its refresh rate, or the nearest number */
         apply_fps_option();
     }

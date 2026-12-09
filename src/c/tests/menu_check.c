@@ -37,7 +37,7 @@ static void test_navigation(void)
 
     menu_key(&m, MK_BACK);
     menu_key(&m, MK_UP);                                   /* wraps to Quit Game */
-    CHECK(m.cursor == 5);
+    CHECK(m.cursor == 6);
     menu_key(&m, MK_DOWN);
     CHECK(m.cursor == 0);
     menu_key(&m, MK_DOWN);
@@ -52,8 +52,61 @@ static void test_navigation(void)
 
     menu_key(&m, MK_BACK);
     menu_key(&m, MK_UP);
-    menu_key(&m, MK_SELECT);                               /* Quit Game */
+    menu_key(&m, MK_SELECT);                               /* Quit Game asks first, on NO */
+    CHECK(m.screen == MENU_ASK && m.ask == MENU_ASK_QUIT && m.cursor == 0 && !m.quit);
+    menu_key(&m, MK_SELECT);                               /* NO: back on Quit Game */
+    CHECK(m.screen == MENU_MAIN && m.cursor == 6 && !m.quit);
+    menu_key(&m, MK_SELECT);
+    menu_key(&m, MK_BACK);                                 /* ESC: back as well */
+    CHECK(m.screen == MENU_MAIN && m.cursor == 6 && !m.quit);
+    menu_key(&m, MK_SELECT);
+    menu_key(&m, MK_UP);                                   /* any direction changes the answer */
+    CHECK(m.cursor == 1);
+    menu_key(&m, MK_LEFT);
+    CHECK(m.cursor == 0);
+    menu_key(&m, MK_RIGHT);
+    menu_key(&m, MK_SELECT);                               /* YES */
     CHECK(m.quit == 1);
+
+    {   /* Restore Defaults: asks, then every setting goes back to the first start's */
+        Menu r;
+        MenuLine rl[MENU_MAX_LINES];
+        int rn, ri, shown = 0;
+
+        menu_init(&r, 0, 2, 0, 0);
+        r.monitor_w = 1920;
+        r.monitor_h = 1080;
+        r.monitor_hz = 144;
+        r.fps = menu_fps_nearest(60);
+        r.crt = 1;
+        r.vibration = 0;
+        r.lightbar = 1;
+        r.sound_volume = 3;
+        r.sound_mute = 1;
+        r.sound_filter = 2;
+        r.pause_away = 0;
+        menu_key(&r, MK_BACK);
+        menu_key(&r, MK_UP);
+        menu_key(&r, MK_UP);
+        CHECK(r.cursor == 5);
+        menu_key(&r, MK_SELECT);
+        CHECK(r.screen == MENU_ASK && r.ask == MENU_ASK_RESTORE && r.cursor == 0 && r.sound_volume == 3);
+        rn = menu_lines(&r, rl);
+        for (ri = 0; ri < rn; ri++) {
+            shown += strstr(rl[ri].text, "RESTORE DEFAULTS?") != NULL;
+        }
+        CHECK(shown == 1);
+        menu_key(&r, MK_SELECT);                           /* NO: nothing changes */
+        CHECK(r.screen == MENU_MAIN && r.cursor == 5 && r.sound_volume == 3 && r.crt == 1 && !r.changed);
+        menu_key(&r, MK_SELECT);
+        menu_key(&r, MK_DOWN);
+        menu_key(&r, MK_SELECT);                           /* YES */
+        CHECK(r.screen == MENU_MAIN && r.cursor == 5 && !r.quit);
+        CHECK(r.fullscreen == 1 && r.res == menu_res_nearest(1920, 1080) && r.fps == menu_fps_nearest(144) && r.crt == 0);
+        CHECK(r.vibration == 2 && r.lightbar == 2 && r.sound_volume == 10 && !r.sound_mute && r.sound_filter == 1 && r.pause_away == 1);
+        CHECK(r.changed && r.fps_changed && r.crt_changed);
+        CHECK(r.monitor_w == 1920 && r.monitor_hz == 144);   /* what the front end told the menu stays */
+    }
 
     menu_init(&m, 0, 5, 0, 0);                             /* the display mode */
     menu_key(&m, MK_BACK);
@@ -342,6 +395,9 @@ static void test_controls_page(void)
     CHECK(m.screen == MENU_SOUND);
     menu_key(&m, MK_BACK);
     menu_key(&m, MK_DOWN);
+    menu_key(&m, MK_DOWN);                                 /* past Restore Defaults to Quit Game, which asks: YES */
+    menu_key(&m, MK_SELECT);
+    menu_key(&m, MK_DOWN);
     menu_key(&m, MK_SELECT);
     CHECK(m.quit);
 }
@@ -464,8 +520,8 @@ static void test_text(void)
         items += l[i].item;
         sel += l[i].selected;
     }
-    CHECK(n > 0 && items == 6 && sel == 1);
-    CHECK(strstr(l[2].text, "RESUME GAME") && strstr(l[3].text, "GRAPHICS OPTIONS") && strstr(l[4].text, "CONTROLS") && strstr(l[5].text, "ACHIEVEMENTS") && strstr(l[6].text, "SOUND") && strstr(l[7].text, "QUIT GAME"));
+    CHECK(n > 0 && items == 7 && sel == 1);
+    CHECK(strstr(l[2].text, "RESUME GAME") && strstr(l[3].text, "GRAPHICS OPTIONS") && strstr(l[4].text, "CONTROLS") && strstr(l[5].text, "ACHIEVEMENTS") && strstr(l[6].text, "SOUND") && strstr(l[7].text, "RESTORE DEFAULTS") && strstr(l[8].text, "QUIT GAME"));
     menu_key(&m, MK_DOWN);
     menu_key(&m, MK_SELECT);
     n = menu_lines(&m, l);
