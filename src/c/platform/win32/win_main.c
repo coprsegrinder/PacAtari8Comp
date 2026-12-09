@@ -2034,7 +2034,7 @@ static void draw_controls(void)
 static void draw_achievements(void)
 {
     const int bw = 344, bh = 196;
-    int bx = (RENDER_W - bw) / 2, by = (RENDER_H - bh) / 2, first, i, y, cur = menu.cursor;
+    int bx = (RENDER_W - bw) / 2, by = (RENDER_H - bh) / 2, first, i, y, on_back = menu.cursor >= ACH_COUNT, cur = on_back ? menu.ach_last : menu.cursor;
     char t[64];
     unsigned long have, want;
     const AchDef *d = &ach_defs[cur];
@@ -2054,6 +2054,7 @@ static void draw_achievements(void)
         const char *nm = (ach_defs[i].hidden && !e) ? "???" : ach_defs[i].name;
 
         hit_add(bx, y - 2, bw, 12, i);
+        sel = sel && !on_back;
         if (sel) {
             put_text(bx + 8, y, ">", 255, 210, 60);
         }
@@ -2069,6 +2070,10 @@ static void draw_achievements(void)
         put_text(bx + 36, y, nm, e ? 255u : (sel ? 200u : 130u), e ? 255u : (sel ? 200u : 130u), e ? 255u : (sel ? 200u : 130u));
     }
     y = by + 36 + 12 * MENU_ACH_PAGE + 6;
+    if (on_back) {                                                             /* BACK is under the cursor: no achievement is described */
+        d = NULL;
+    }
+    if (d != NULL) {
     put_text(bx + 12, y, (d->hidden && !earned) ? "HIDDEN ACHIEVEMENT" : d->desc, 230, 230, 230);
     y += 12;
     if (earned) {
@@ -2086,6 +2091,12 @@ static void draw_achievements(void)
     } else {
         put_text(bx + 12, y, d->hidden ? "KEEP PLAYING" : "NOT YET EARNED", 150, 150, 150);
     }
+    }
+    hit_add(bx, by + 162, bw, 12, ACH_COUNT);
+    if (on_back) {
+        put_text(bx + 8, by + 164, ">", 255, 210, 60);
+    }
+    put_text(bx + 36, by + 164, "BACK", on_back ? 255u : 130u, on_back ? 255u : 130u, on_back ? 255u : 130u);
     put_text(bx + (bw - 28 * 8) / 2, by + bh - 14, "LEFT/RIGHT: PAGE   ESC: BACK", 110, 110, 110);
 }
 

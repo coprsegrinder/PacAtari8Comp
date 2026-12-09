@@ -76,6 +76,7 @@ typedef struct Menu {
     int sound_mute;
     int sound_filter;
     KeyMap keys;                 /* the keys the player chose (C3, keymap.h); Restore Defaults leaves them (Reset the keys puts the usual ones back) */
+    int ach_last;                /* the Achievements page: the achievement last marked (its page stays shown while BACK, the row after the list, is under the cursor) */
     int key_slot;                /* the Change keys page: which of the two places of the action under the cursor is worked on */
     int capturing;               /* 1 while the Change keys page waits for a key: the front end hands the next key to menu_capture */
     int keys_changed;            /* set when the keys changed: the front end saves them and clears this */

@@ -521,8 +521,17 @@ static void test_ach_page(void)
     CHECK(m.screen == MENU_ACH && m.cursor == 0 && !m.changed && !m.quit);
     n = menu_lines(&m, l);
     CHECK(n > 0 && l[0].heading && strstr(l[0].text, "ACHIEVEMENTS") != NULL);
-    menu_key(&m, MK_UP);                                   /* round the list */
+    menu_key(&m, MK_UP);                                   /* round the list: BACK is the row after the last achievement */
+    CHECK(m.cursor == ACH_COUNT);
+    menu_key(&m, MK_UP);
     CHECK(m.cursor == ACH_COUNT - 1);
+    menu_key(&m, MK_DOWN);
+    CHECK(m.cursor == ACH_COUNT);
+    menu_key(&m, MK_LEFT);                                 /* left and right do nothing on BACK */
+    menu_key(&m, MK_RIGHT);
+    CHECK(m.cursor == ACH_COUNT && m.screen == MENU_ACH);
+    n = menu_lines(&m, l);
+    CHECK(n > 0 && strstr(l[2].text, "BACK") != NULL && l[2].selected);
     menu_key(&m, MK_DOWN);
     CHECK(m.cursor == 0);
     menu_key(&m, MK_DOWN);
@@ -539,12 +548,16 @@ static void test_ach_page(void)
         menu_key(&m, MK_LEFT);
     }
     CHECK(m.cursor == 0);
-    menu_key(&m, MK_SELECT);                               /* Enter does nothing here */
+    menu_key(&m, MK_SELECT);                               /* Enter does nothing on an achievement */
     CHECK(m.screen == MENU_ACH && m.cursor == 0);
     menu_key(&m, MK_HELP);
     menu_key(&m, MK_HELP);
     CHECK(m.screen == MENU_ACH);
     menu_key(&m, MK_BACK);                                 /* back to the main menu, on Achievements */
+    CHECK(m.screen == MENU_MAIN && m.cursor == 5);
+    menu_key(&m, MK_SELECT);                               /* BACK with Enter */
+    menu_key(&m, MK_UP);
+    menu_key(&m, MK_SELECT);
     CHECK(m.screen == MENU_MAIN && m.cursor == 5);
 }
 
@@ -801,8 +814,8 @@ static void test_pointer(void)
     /* Achievements: a click only marks */
     CHECK(menu_pointer_click(&m, 5, 0) && m.screen == MENU_ACH);
     CHECK(menu_pointer_click(&m, 5, 0) && m.screen == MENU_ACH && m.cursor == 5);
-    CHECK(!menu_pointer_move(&m, ACH_COUNT));
-    menu_key(&m, MK_BACK);
+    CHECK(!menu_pointer_move(&m, ACH_COUNT + 1));
+    CHECK(menu_pointer_click(&m, ACH_COUNT, 0) && m.screen == MENU_MAIN && m.cursor == 5);   /* a click on BACK */
     /* Quit Game asks first, on NO; a click on YES quits */
     CHECK(menu_pointer_click(&m, 7, 0) && m.screen == MENU_ASK && m.cursor == 0 && !m.quit);
     CHECK(!menu_pointer_move(&m, 2));

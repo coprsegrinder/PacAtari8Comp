@@ -297,23 +297,38 @@ void menu_key(Menu *m, MenuKey k)
     if (m->screen == MENU_ACH) {                           /* the list of achievements: up and down move through it (round), left and right a page; back returns to the main menu, on "Achievements" */
         switch (k) {
         case MK_UP:
-            m->cursor = (m->cursor + ACH_COUNT - 1) % ACH_COUNT;
+            m->cursor = (m->cursor + ACH_COUNT) % (ACH_COUNT + 1);   /* the list, then BACK, round */
             break;
         case MK_DOWN:
-            m->cursor = (m->cursor + 1) % ACH_COUNT;
+            m->cursor = (m->cursor + 1) % (ACH_COUNT + 1);
             break;
         case MK_LEFT:
-            m->cursor = m->cursor >= MENU_ACH_PAGE ? m->cursor - MENU_ACH_PAGE : 0;
+            if (m->cursor < ACH_COUNT) {
+                m->cursor = m->cursor >= MENU_ACH_PAGE ? m->cursor - MENU_ACH_PAGE : 0;
+            }
             break;
         case MK_RIGHT:
-            m->cursor = m->cursor + MENU_ACH_PAGE < ACH_COUNT ? m->cursor + MENU_ACH_PAGE : ACH_COUNT - 1;
+            if (m->cursor < ACH_COUNT) {
+                m->cursor = m->cursor + MENU_ACH_PAGE < ACH_COUNT ? m->cursor + MENU_ACH_PAGE : ACH_COUNT - 1;
+            }
             break;
+        case MK_SELECT:
+            if (m->cursor < ACH_COUNT) {
+                break;
+            }
+            /* on BACK: the same as Esc */
+            m->screen = MENU_MAIN;
+            m->cursor = 5;
+            return;
         case MK_BACK:
             m->screen = MENU_MAIN;
             m->cursor = 5;
             break;
         default:
             break;
+        }
+        if (m->cursor < ACH_COUNT) {
+            m->ach_last = m->cursor;
         }
         return;
     }
@@ -496,7 +511,7 @@ static int pointer_item_ok(const Menu *m, int item)
     case MENU_SOUND: return item >= 0 && item < SOUND_ITEMS;
     case MENU_CONTROLS: return item >= 0 && item < CONTROLS_ITEMS && controls_item_offered(m, item);
     case MENU_KEYS: return item >= 0 && item < KA_COUNT + 2;
-    case MENU_ACH: return item >= 0 && item < ACH_COUNT;
+    case MENU_ACH: return item >= 0 && item <= ACH_COUNT;   /* the list and BACK */
     case MENU_ASK: return item == 0 || item == 1;
     default: return 0;
     }
@@ -529,7 +544,12 @@ int menu_pointer_click(Menu *m, int item, int right_half)
     if (!menu_pointer_move(m, item)) {
         return 0;
     }
-    if (m->screen == MENU_ACH) {                           /* the list only marks */
+    if (m->screen == MENU_ACH) {                           /* the list only marks; BACK goes back */
+        if (item == ACH_COUNT) {
+            menu_key(m, MK_SELECT);
+        } else {
+            m->ach_last = item;
+        }
         return 1;
     }
     if (m->screen == MENU_KEYS && item < KA_COUNT) {
@@ -584,6 +604,8 @@ int menu_lines(const Menu *m, MenuLine out[MENU_MAX_LINES])
         put_line(&out[n++], "F1: CLOSE", 0, 0, 0);
     } else if (m->screen == MENU_ACH) {                     /* the front end draws the list itself (it knows what is earned); these lines are the page's heading and hint */
         put_line(&out[n++], "ACHIEVEMENTS", 1, 0, 0);
+        put_line(&out[n++], "", 0, 0, 0);
+        put_line(&out[n++], "BACK", 0, 1, m->cursor == ACH_COUNT);
         put_line(&out[n++], "", 0, 0, 0);
         put_line(&out[n++], "ESC: BACK", 0, 0, 0);
     } else if (m->screen == MENU_SOUND) {
