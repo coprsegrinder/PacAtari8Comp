@@ -3493,7 +3493,6 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show)
         }
         toast_tick_now();
         {
-            static int last_cd = -1;
             int cd = controls_device();                          /* the Controls page follows the device the player touched last */
             int vok = opt.device != CD_KEYBOARD || pad_kind_of[0] != 0 || pad_kind_of[1] != 0;             /* Vibration needs a pad, Light Bar a DualShock 4 or a DualSense */
             int bok = opt.device >= CD_DS4 || pad_kind_of[0] >= CD_DS4 || pad_kind_of[1] >= CD_DS4;
@@ -3506,8 +3505,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show)
                 }
                 menu_dirty = 1;
             }
-            if (cd != last_cd) {                                 /* (the Device row can browse to another device: only a change of the touched one moves it back) */
-                last_cd = cd;
+            if (menu.screen != MENU_CONTROLS && cd != menu.device) {   /* the page opens on the device touched last; while it is open only the Device row changes what it shows */
                 menu.device = cd;
                 menu_dirty = 1;
             }
