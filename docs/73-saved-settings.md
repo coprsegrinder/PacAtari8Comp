@@ -16,6 +16,7 @@ fps=native | 75 | 90 | ... | 180 | uncapped
 crt_shader=off | guest | zfast | aperture
 vibration=off | light | heavy
 light_bar=off | on     (light and heavy of earlier files mean on)
+key_up, key_up2, key_down, key_down2, key_left, key_left2, key_right, key_right2, key_fire, key_fire2, key_start, key_start2, key_select, key_select2, key_option, key_option2 = a key name (W, UP, F2, CTRL, ENTER, NUM 5, VK 200 ...) or none     (C3: the Change keys page; an unreadable, reserved or doubled key gives the usual keys)
 volume=0 .. 100                (tenths)
 mute=on | off
 output_filter=off | soft | warm

@@ -4,6 +4,8 @@
 #ifndef PM_SHELL_CONTROLS_H
 #define PM_SHELL_CONTROLS_H
 
+#include "keymap.h"
+
 #define CONTROLS_MAX_ROWS 10
 #define CONTROLS_MAX_GLYPHS 8
 
@@ -47,7 +49,9 @@ typedef struct ControlRow {
 /* the name of the device as the page's heading shows it ("KEYBOARD", "XBOX / XINPUT PAD", "DUALSHOCK 4", "DUALSENSE") */
 const char *controls_device_name(int device);
 /* the rows of a device, in the order shown; returns the number (at most CONTROLS_MAX_ROWS) */
-int controls_rows(int device, ControlRow out[CONTROLS_MAX_ROWS]);
+int controls_rows(int device, ControlRow out[CONTROLS_MAX_ROWS]);   /* (the keyboard with the usual keys) */
+/* the same with the keys the player chose (C3); the key caps' words are kept until the next call */
+int controls_rows_keys(int device, const KeyMap *keys, ControlRow out[CONTROLS_MAX_ROWS]);
 /* 1 when the device is a pad (a pad is told apart from the keyboard by what the front end finds connected) */
 int controls_is_pad(int device);
 

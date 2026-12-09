@@ -9,7 +9,7 @@
 #include "menu.h"
 
 #define SETTINGS_PATH "save/settings.ini"
-#define SETTINGS_MAX_TEXT 1024
+#define SETTINGS_MAX_TEXT 2048
 
 /* the text of the settings (display mode, resolution, FPS, CRT shader, vibration, light bar, volume, mute, output filter, pause when left); returns its length (0 when cap is too small) */
 size_t settings_format(const Menu *m, char *buf, size_t cap);

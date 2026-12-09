@@ -36,6 +36,7 @@ void menu_init(Menu *m, int fullscreen, int res, int custom_w, int custom_h)
     m->sound_filter = 1;
     m->pause_away = 1;
     m->bar_ok = 1;
+    keymap_defaults(&m->keys);
     m->fullscreen = fullscreen != 0;
     m->res = (res >= 0 && res < menu_resolution_count) ? res : -1;
     m->custom_w = custom_w;
@@ -161,8 +162,42 @@ static void toggle_mode(Menu *m)
     m->changed = 1;
 }
 
+/* the Controls page's items: 0 Vibration and 1 Light Bar (when a pad can use them), 2 Change keys (always) */
+static int controls_item_offered(const Menu *m, int i)
+{
+    return i == 0 ? m->vib_ok : i == 1 ? m->bar_ok : 1;
+}
+
+int menu_capture(Menu *m, int vk)
+{
+    if (!m->capturing) {
+        return 0;
+    }
+    if (vk == KM_VK_ESCAPE) {                              /* Esc cancels the wait */
+        m->capturing = 0;
+        m->note[0] = '\0';
+        return 1;
+    }
+    if (!keymap_bind(&m->keys, m->cursor, m->key_slot, vk == KM_VK_DELETE ? 0 : vk)) {
+        snprintf(m->note, sizeof m->note, "THAT KEY KEEPS ITS JOB. TRY ANOTHER");
+        return 1;
+    }
+    m->capturing = 0;
+    m->note[0] = '\0';
+    m->keys_changed = 1;
+    return 1;
+}
+
 void menu_key(Menu *m, MenuKey k)
 {
+    if (m->capturing && k != MK_HELP) {                    /* any other command while waiting for a key (a pad's) cancels the wait */
+        m->capturing = 0;
+        m->note[0] = '\0';
+        return;
+    }
+    if (k == MK_HELP) {
+        m->capturing = 0;
+    }
     if (k == MK_HELP) {                                    /* F1: the help from anywhere, and F1 again closes it */
         if (m->screen == MENU_HELP) {
             m->screen = m->help_from;
@@ -305,16 +340,66 @@ void menu_key(Menu *m, MenuKey k)
         }
         return;
     }
-    if (m->screen == MENU_CONTROLS) {                      /* the list is to read; under it two items: Vibration, Light Bar; back returns to the main menu, on "Controls" */
+    if (m->screen == MENU_KEYS) {                          /* Change keys: 0 to 7 an action, 8 reset the keys, 9 back */
         switch (k) {
         case MK_UP:
+            m->cursor = (m->cursor + KA_COUNT + 1) % (KA_COUNT + 2);
+            m->note[0] = '\0';
+            break;
         case MK_DOWN:
-            m->cursor = m->bar_ok && m->vib_ok ? 1 - m->cursor : 0;       /* a grayed-out item is skipped */
+            m->cursor = (m->cursor + 1) % (KA_COUNT + 2);
+            m->note[0] = '\0';
             break;
         case MK_LEFT:
         case MK_RIGHT:
+            if (m->cursor < KA_COUNT) {
+                m->key_slot = 1 - m->key_slot;
+            }
+            break;
         case MK_SELECT:
-            if (m->cursor == 0 && m->vib_ok) {
+            if (m->cursor < KA_COUNT) {
+                m->capturing = 1;
+                m->note[0] = '\0';
+            } else if (m->cursor == KA_COUNT) {
+                keymap_defaults(&m->keys);
+                m->keys_changed = 1;
+                snprintf(m->note, sizeof m->note, "THE KEYS ARE BACK TO THE USUAL ONES");
+            } else {
+                m->screen = MENU_CONTROLS;
+                m->cursor = 2;
+            }
+            break;
+        case MK_BACK:
+            m->screen = MENU_CONTROLS;
+            m->cursor = 2;
+            break;
+        default:
+            break;
+        }
+        return;
+    }
+    if (m->screen == MENU_CONTROLS) {                      /* the list is to read; under it two items: Vibration, Light Bar; back returns to the main menu, on "Controls" */
+        switch (k) {
+        case MK_UP:
+        case MK_DOWN: {
+            int step = k == MK_DOWN ? 1 : 2, tries;
+            for (tries = 0; tries < 3; tries++) {                         /* a grayed-out item is skipped */
+                m->cursor = (m->cursor + step) % 3;
+                if (controls_item_offered(m, m->cursor)) {
+                    break;
+                }
+            }
+            break;
+        }
+        case MK_LEFT:
+        case MK_RIGHT:
+        case MK_SELECT:
+            if (m->cursor == 2 && k == MK_SELECT) {
+                m->screen = MENU_KEYS;
+                m->cursor = 0;
+                m->key_slot = 0;
+                m->note[0] = '\0';
+            } else if (m->cursor == 0 && m->vib_ok) {
                 m->vibration = (m->vibration + (k == MK_LEFT ? 2 : 1)) % 3;
             } else if (m->cursor == 1 && m->bar_ok) {
                 m->lightbar = m->lightbar ? 0 : 2;       /* off, on */
@@ -439,15 +524,43 @@ int menu_lines(const Menu *m, MenuLine out[MENU_MAX_LINES])
         put_line(&out[n++], buf, 0, 1, m->cursor == 2);
         put_line(&out[n++], "", 0, 0, 0);
         put_line(&out[n++], "ESC: BACK", 0, 0, 0);
+    } else if (m->screen == MENU_KEYS) {
+        int a;
+
+        put_line(&out[n++], "CHANGE KEYS", 1, 0, 0);
+        put_line(&out[n++], "TWO KEYS FOR EACH ACTION", 0, 0, 0);
+        for (a = 0; a < KA_COUNT; a++) {
+            char names[2][KM_NAME_CHARS + 16];
+            int s;
+
+            for (s = 0; s < 2; s++) {
+                char nm[KM_NAME_CHARS];
+                int marked = m->cursor == a && m->key_slot == s;
+                if (m->capturing && marked) {
+                    snprintf(nm, sizeof nm, "PRESS A KEY");
+                } else if (m->keys.vk[a][s] == 0) {
+                    snprintf(nm, sizeof nm, "NONE");
+                } else {
+                    keymap_key_name(m->keys.vk[a][s], nm);
+                }
+                snprintf(names[s], sizeof names[s], marked ? "<%s>" : "%s", nm);
+            }
+            snprintf(buf, sizeof buf, "%-15.15s %-13.13s %.13s", keymap_action_name(a), names[0], names[1]);
+            put_line(&out[n++], buf, 0, 1, m->cursor == a);
+        }
+        put_line(&out[n++], "RESET THE KEYS", 0, 1, m->cursor == KA_COUNT);
+        put_line(&out[n++], "BACK", 0, 1, m->cursor == KA_COUNT + 1);
+        put_line(&out[n++], m->note, 0, 0, 0);
+        put_line(&out[n++], "LEFT/RIGHT: PLACE  ENTER: NEW KEY  ESC: BACK", 0, 0, 0);
     } else if (m->screen == MENU_CONTROLS) {                /* the text of the page: heading, the device, one line per action (the front end draws the icons beside them) */
         ControlRow rows[CONTROLS_MAX_ROWS];
-        int nr = controls_rows(m->device, rows), i;
+        int nr = controls_rows_keys(m->device, &m->keys, rows), i;
 
         put_line(&out[n++], "CONTROLS", 1, 0, 0);
         snprintf(buf, sizeof buf, "%s", controls_device_name(m->device));
         put_line(&out[n++], buf, 0, 0, 0);
         put_line(&out[n++], "", 0, 0, 0);
-        for (i = 0; i < nr && n < MENU_MAX_LINES - 4; i++) {
+        for (i = 0; i < nr && n < MENU_MAX_LINES - 5; i++) {
             put_line(&out[n++], rows[i].action, 0, 0, 0);
         }
         put_line(&out[n++], "", 0, 0, 0);
@@ -457,6 +570,7 @@ int menu_lines(const Menu *m, MenuLine out[MENU_MAX_LINES])
         snprintf(buf, sizeof buf, "LIGHT BAR: < %s >", m->bar_ok && m->lightbar ? "ON" : "OFF");
         put_line(&out[n++], buf, 0, 1, m->cursor == 1 && m->bar_ok);
         out[n - 1].disabled = !m->bar_ok;
+        put_line(&out[n++], "CHANGE KEYS", 0, 1, m->cursor == 2);
         put_line(&out[n++], "ESC: BACK", 0, 0, 0);
     } else if (m->screen == MENU_GRAPHICS) {
         menu_size(m, &w, &h);

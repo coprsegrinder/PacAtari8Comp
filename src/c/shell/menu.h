@@ -12,6 +12,8 @@
 #ifndef PM_SHELL_MENU_H
 #define PM_SHELL_MENU_H
 
+#include "keymap.h"
+
 #define MENU_PICTURE_W 384
 #define MENU_PICTURE_H 240
 #define MENU_FILL_PERCENT 85     /* a whole-number scale is used when its picture is at least this share of the largest picture that fits; below it the picture is scaled to fit */
@@ -41,7 +43,7 @@ extern const char *const menu_crt_files[];
 extern const int menu_crt_count;
 
 /* which screen of the menu is shown (closed: the game runs) */
-typedef enum MenuScreen { MENU_CLOSED = 0, MENU_MAIN = 1, MENU_GRAPHICS = 2, MENU_HELP = 3, MENU_CONTROLS = 4, MENU_SOUND = 5, MENU_ACH = 6, MENU_ASK = 7 } MenuScreen;   /* MENU_ASK: "Exit game?" or "Restore defaults?" (Menu.ask), the cursor on NO (0) or YES (1) */
+typedef enum MenuScreen { MENU_CLOSED = 0, MENU_MAIN = 1, MENU_GRAPHICS = 2, MENU_HELP = 3, MENU_CONTROLS = 4, MENU_SOUND = 5, MENU_ACH = 6, MENU_ASK = 7, MENU_KEYS = 8 } MenuScreen;   /* MENU_ASK: "Exit game?" or "Restore defaults?" (Menu.ask), the cursor on NO (0) or YES (1) */
 #define MENU_ASK_QUIT 0
 #define MENU_ASK_RESTORE 1
 #define MENU_ACH_PAGE 8        /* the achievements page moves by this many at a time with left and right (and shows this many rows) */
@@ -72,6 +74,11 @@ typedef struct Menu {
     int sound_volume;            /* the Sound page: master volume 0 .. 10 (tenths; 10 is the default), mute, and the output filter (0 off, 1 soft (the default), 2 warm): applied by the front end (sound.h) */
     int sound_mute;
     int sound_filter;
+    KeyMap keys;                 /* the keys the player chose (C3, keymap.h); Restore Defaults leaves them (Reset the keys puts the usual ones back) */
+    int key_slot;                /* the Change keys page: which of the two places of the action under the cursor is worked on */
+    int capturing;               /* 1 while the Change keys page waits for a key: the front end hands the next key to menu_capture */
+    int keys_changed;            /* set when the keys changed: the front end saves them and clears this */
+    char note[MENU_LINE_CHARS];               /* a line the Change keys page shows (a refused key, the keys reset) */
     int pause_away;              /* 1 (the default): leaving the window (another program comes to the front) opens the menu */
     int device;                  /* ControlDevice (controls.h) the Controls page shows: set by the front end to the keyboard or the pad the player used last */
     int help_from;               /* the screen the help was opened from (MENU_CLOSED: the game), where closing it goes back to */
@@ -99,6 +106,8 @@ typedef struct DisplayRect {
 void menu_init(Menu *m, int fullscreen, int res, int custom_w, int custom_h);
 /* 1 while a menu is shown: the game is paused */
 int menu_is_open(const Menu *m);
+/* the key pressed while the Change keys page waits for one (m->capturing): Esc cancels, Delete empties the place, a key that keeps its job is refused with a note, any other is bound; returns 1 when the key was used */
+int menu_capture(Menu *m, int vk);
 void menu_key(Menu *m, MenuKey k);                 /* closed: only MK_BACK (ESC) and MK_HELP (F1) do anything, they open the menu and the help */
 /* "OFF", "LIGHT" or "HEAVY" for 0, 1, 2 */
 const char *menu_level_name(int level);

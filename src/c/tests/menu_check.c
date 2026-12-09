@@ -337,15 +337,15 @@ static void test_controls_page(void)
         n = menu_lines(&m, l);
         CHECK(l[0].heading && strstr(l[0].text, "CONTROLS") != NULL);
         CHECK(strcmp(l[1].text, controls_device_name(d)) == 0);
-        CHECK(n == 3 + nr + 1 + 2 + 1 && n <= MENU_MAX_LINES);
+        CHECK(n == 3 + nr + 1 + 3 + 1 && n <= MENU_MAX_LINES);
         for (i = 0; i < nr; i++) {
             CHECK(strcmp(l[3 + i].text, rows[i].action) == 0 && !l[3 + i].item);
         }
     }
     m.device = CD_DS4;                                     /* the two items under the list: Vibration, Light Bar */
     n = menu_lines(&m, l);
-    CHECK(l[n - 3].item && l[n - 3].selected && strstr(l[n - 3].text, "VIBRATION: < HEAVY >") && l[n - 2].item && !l[n - 2].selected && strstr(l[n - 2].text, "LIGHT BAR: < ON >"));
-    CHECK(m.vibration == 2 && m.lightbar == 2 && !l[n - 3].disabled && !l[n - 2].disabled);
+    CHECK(l[n - 4].item && l[n - 4].selected && strstr(l[n - 4].text, "VIBRATION: < HEAVY >") && l[n - 3].item && !l[n - 3].selected && strstr(l[n - 3].text, "LIGHT BAR: < ON >"));
+    CHECK(m.vibration == 2 && m.lightbar == 2 && !l[n - 4].disabled && !l[n - 3].disabled);
     menu_key(&m, MK_RIGHT);                                /* Vibration: right and select go Off -> Light -> Heavy -> Off, left the other way; Light Bar: Off <-> On */
     CHECK(m.vibration == 0 && m.lightbar == 2 && !m.changed && !m.quit);
     menu_key(&m, MK_SELECT);
@@ -358,28 +358,28 @@ static void test_controls_page(void)
     menu_key(&m, MK_LEFT);
     CHECK(m.lightbar == 0);
     n = menu_lines(&m, l);
-    CHECK(strstr(l[n - 3].text, "VIBRATION: < HEAVY >") && strstr(l[n - 2].text, "LIGHT BAR: < OFF >") && l[n - 2].selected);
+    CHECK(strstr(l[n - 4].text, "VIBRATION: < HEAVY >") && strstr(l[n - 3].text, "LIGHT BAR: < OFF >") && l[n - 3].selected);
     menu_key(&m, MK_LEFT);
     n = menu_lines(&m, l);
-    CHECK(m.lightbar == 2 && strstr(l[n - 2].text, "LIGHT BAR: < ON >"));
+    CHECK(m.lightbar == 2 && strstr(l[n - 3].text, "LIGHT BAR: < ON >"));
     menu_key(&m, MK_SELECT);
     CHECK(m.lightbar == 0);
     menu_key(&m, MK_SELECT);
     m.bar_ok = 0;                                          /* no PlayStation pad: Light Bar is grayed out, shows OFF, cannot be chosen or changed, the cursor skips it */
     m.lightbar = 2;
     n = menu_lines(&m, l);
-    CHECK(l[n - 2].disabled && !l[n - 2].selected && strstr(l[n - 2].text, "LIGHT BAR: < OFF >") && !l[n - 3].disabled);
+    CHECK(l[n - 3].disabled && !l[n - 3].selected && strstr(l[n - 3].text, "LIGHT BAR: < OFF >") && !l[n - 4].disabled);
     menu_key(&m, MK_RIGHT);
     CHECK(m.lightbar == 2);
     menu_key(&m, MK_DOWN);
-    CHECK(m.cursor == 0);
+    CHECK(m.cursor == 0 || m.cursor == 2);                  /* from Light Bar, which cannot be chosen: on to Change keys */
     m.vib_ok = 0;                                          /* no pad at all: both are grayed out and do nothing */
     m.vibration = 2;
     n = menu_lines(&m, l);
-    CHECK(l[n - 3].disabled && l[n - 2].disabled && !l[n - 3].selected && !l[n - 2].selected);
+    CHECK(l[n - 4].disabled && l[n - 3].disabled && !l[n - 4].selected && !l[n - 3].selected);
     menu_key(&m, MK_RIGHT);
     menu_key(&m, MK_DOWN);
-    CHECK(m.vibration == 2 && m.cursor == 0);
+    CHECK(m.vibration == 2 && m.cursor == 2);               /* only Change keys can be chosen */
     m.vib_ok = 1;
     m.bar_ok = 1;
     menu_key(&m, MK_HELP);                                 /* the help from here, and back to the page */
@@ -403,6 +403,77 @@ static void test_controls_page(void)
     menu_key(&m, MK_DOWN);
     menu_key(&m, MK_SELECT);
     CHECK(m.quit);
+}
+
+static void test_keys_page(void)
+{
+    Menu m;
+    MenuLine l[MENU_MAX_LINES];
+    KeyMap usual;
+    int n, i;
+
+    keymap_defaults(&usual);
+    menu_init(&m, 0, 5, 0, 0);
+    m.vib_ok = 0;
+    m.bar_ok = 0;
+    m.screen = MENU_CONTROLS;
+    menu_key(&m, MK_DOWN);                                 /* no pad: only Change keys can be chosen */
+    CHECK(m.cursor == 2);
+    menu_key(&m, MK_RIGHT);
+    CHECK(m.screen == MENU_CONTROLS);                      /* right does not open it */
+    menu_key(&m, MK_SELECT);
+    CHECK(m.screen == MENU_KEYS && m.cursor == 0 && !m.capturing);
+    n = menu_lines(&m, l);
+    CHECK(n <= MENU_MAX_LINES && l[0].heading && strstr(l[0].text, "CHANGE KEYS") && l[2].item && l[2].selected && strstr(l[2].text, "UP") && strstr(l[2].text, "<UP>"));
+    menu_key(&m, MK_RIGHT);
+    n = menu_lines(&m, l);
+    CHECK(m.key_slot == 1 && strstr(l[2].text, "<W>"));
+    menu_key(&m, MK_SELECT);
+    n = menu_lines(&m, l);
+    CHECK(m.capturing && strstr(l[2].text, "<PRESS A KEY>"));
+    CHECK(menu_capture(&m, KM_VK_ESCAPE) == 1 && !m.capturing && keymap_equal(&m.keys, &usual));       /* Esc cancels */
+    menu_key(&m, MK_SELECT);
+    CHECK(menu_capture(&m, KM_VK_F11) == 1 && m.capturing && m.note[0] != '\0' && keymap_equal(&m.keys, &usual));   /* refused, still waiting */
+    n = menu_lines(&m, l);
+    CHECK(strstr(l[n - 2].text, "KEEPS ITS JOB") != NULL);
+    CHECK(menu_capture(&m, 'I') == 1 && !m.capturing && m.keys.vk[KA_UP][1] == 'I' && m.keys_changed);
+    m.keys_changed = 0;
+    menu_key(&m, MK_DOWN);
+    menu_key(&m, MK_SELECT);
+    CHECK(menu_capture(&m, 'I') == 1 && m.keys.vk[KA_DOWN][1] == 'I' && m.keys.vk[KA_UP][1] == 'S');       /* changes places */
+    menu_key(&m, MK_SELECT);
+    menu_key(&m, MK_UP);                                   /* a pad's command while waiting cancels */
+    CHECK(!m.capturing && m.cursor == 1);
+    menu_key(&m, MK_SELECT);
+    CHECK(menu_capture(&m, KM_VK_DELETE) == 1 && m.keys.vk[KA_DOWN][1] == 0);                             /* Delete empties the place */
+    CHECK(menu_capture(&m, 'X') == 0);                     /* not waiting: nothing is used up */
+    for (i = 0; i < KA_COUNT - 1; i++) {
+        menu_key(&m, MK_DOWN);
+    }
+    CHECK(m.cursor == KA_COUNT);
+    menu_key(&m, MK_SELECT);
+    CHECK(keymap_equal(&m.keys, &usual) && m.keys_changed);                                               /* Reset the keys */
+    menu_key(&m, MK_DOWN);
+    menu_key(&m, MK_SELECT);                               /* Back */
+    CHECK(m.screen == MENU_CONTROLS && m.cursor == 2);
+    menu_key(&m, MK_SELECT);
+    menu_key(&m, MK_BACK);
+    CHECK(m.screen == MENU_CONTROLS && m.cursor == 2);     /* Esc goes back a page */
+    menu_key(&m, MK_SELECT);
+    menu_key(&m, MK_SELECT);
+    menu_capture(&m, 'X');                                 /* keys are kept by Restore Defaults */
+    menu_key(&m, MK_BACK);
+    menu_key(&m, MK_BACK);
+    menu_restore_defaults(&m);
+    CHECK(m.keys.vk[KA_UP][0] == 'X');
+    /* the table itself */
+    CHECK(keymap_reserved(KM_VK_ESCAPE) && keymap_reserved(KM_VK_F1) && keymap_reserved(KM_VK_F11) && keymap_reserved(KM_VK_SPACE) && keymap_reserved('P') && !keymap_reserved('W'));
+    CHECK(keymap_key_from_name("w") == 'W' && keymap_key_from_name("Num 5") == 0x65 && keymap_key_from_name("f12") == 0x7B && keymap_key_from_name("VK 200") == 200 && keymap_key_from_name("nothing") == 0);
+    for (i = 1; i < 256; i++) {                            /* every code has a name that reads back */
+        char name[KM_NAME_CHARS];
+        keymap_key_name(i, name);
+        CHECK(keymap_key_from_name(name) == i);
+    }
 }
 
 static void test_ach_page(void)
@@ -619,6 +690,7 @@ int main(void)
     test_crt();
     test_nearest_resolution();
     test_controls_page();
+    test_keys_page();
     test_sound_page();
     test_ach_page();
     test_text();

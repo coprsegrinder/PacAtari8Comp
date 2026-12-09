@@ -398,6 +398,12 @@ static int controls_device(void)
 
 static int swallow;                                           /* set while a menu is open; cleared once every action button has been let go after it closes */
 
+/* an action is held when one of the two keys the player gave it is down (the keys of the Change keys page: menu.keys) */
+static int action_held(int action)
+{
+    return (menu.keys.vk[action][0] != 0 && key_down[menu.keys.vk[action][0]]) || (menu.keys.vk[action][1] != 0 && key_down[menu.keys.vk[action][1]]);
+}
+
 static void keys_now(FrontKeys *k)
 {
     FrontPad kb;
@@ -405,14 +411,14 @@ static void keys_now(FrontKeys *k)
     int have[2], i;
 
     memset(k, 0, sizeof *k);
-    kb.up = (uint8_t)(key_down[VK_UP] || key_down['W']);
-    kb.down = (uint8_t)(key_down[VK_DOWN] || key_down['S']);
-    kb.left = (uint8_t)(key_down[VK_LEFT] || key_down['A']);
-    kb.right = (uint8_t)(key_down[VK_RIGHT] || key_down['D']);
-    kb.fire = (uint8_t)(key_down[VK_CONTROL] || key_down['Z'] || key_down['X'] || key_down[VK_RETURN]);
-    k->start = (uint8_t)(key_down[VK_F2] || key_down[VK_RETURN]);
-    k->select = (uint8_t)key_down[VK_F3];
-    k->option = (uint8_t)key_down[VK_F4];
+    kb.up = (uint8_t)action_held(KA_UP);
+    kb.down = (uint8_t)action_held(KA_DOWN);
+    kb.left = (uint8_t)action_held(KA_LEFT);
+    kb.right = (uint8_t)action_held(KA_RIGHT);
+    kb.fire = (uint8_t)action_held(KA_FIRE);
+    k->start = (uint8_t)action_held(KA_START);
+    k->select = (uint8_t)action_held(KA_SELECT);
+    k->option = (uint8_t)action_held(KA_OPTION);
     for (i = 0; i < 2; i++) {
         have[i] = pad_read(i, &x[i]);
         k->pad[i] = kb;                                   /* the keyboard drives both ports */
@@ -1162,6 +1168,14 @@ static LRESULT CALLBACK wnd_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
         }
         if (menu_is_open(&menu) || vk == VK_ESCAPE) {             /* ESC opens the menu; while it is open the keys are its keys, not the game's */
             MenuKey mk;
+            if (menu.capturing) {                                 /* the Change keys page waits for a key: this one is for it */
+                if (!repeat) {
+                    (void)menu_capture(&menu, (int)vk);
+                    menu_dirty = 1;
+                    settings_save_if_changed();
+                }
+                return 0;
+            }
             if (menu_key_of(vk, &mk) && (!repeat || (mk != MK_BACK && mk != MK_SELECT))) {
                 menu_event(mk);
             }
@@ -1851,7 +1865,7 @@ static void draw_controls(void)
     ControlRow rows[CONTROLS_MAX_ROWS];
     IconCanvas cv;
     const char *name = controls_device_name(menu.device);
-    int nr = controls_rows(menu.device, rows), i, actw = 0, glw = 0, bw, bh, bx, by, ry;
+    int nr = controls_rows_keys(menu.device, &menu.keys, rows), i, actw = 0, glw = 0, bw, bh, bx, by, ry;
 
     dim_picture();
     cv.bgra = bgra;
@@ -1871,7 +1885,10 @@ static void draw_controls(void)
     if (bw < 240) {
         bw = 240;
     }
-    bh = 59 + 15 * nr + 2 * 14 + 8 + 8;                      /* the title and the device, the rows (15 lines each), the two items, the hint */
+    if (bw > RENDER_W - 8) {
+        bw = RENDER_W - 8;
+    }
+    bh = 59 + 15 * nr + 3 * 14 + 8 + 8;                      /* the title and the device, the rows (15 lines each), the three items, the hint */
     bx = (RENDER_W - bw) / 2;
     by = (RENDER_H - bh) / 2;
     draw_panel(bx, by, bw, bh);
@@ -1886,11 +1903,15 @@ static void draw_controls(void)
         }
     }
     ry += 8;
-    for (i = 0; i < 2; i++, ry += 14) {                      /* the two items: Vibration, Light Bar */
+    for (i = 0; i < 3; i++, ry += 14) {                      /* the three items: Vibration, Light Bar, Change keys */
         char t[40];
-        int ok = i == 0 ? menu.vib_ok : menu.bar_ok, lvl = i == 0 ? menu.vibration : (menu.bar_ok ? menu.lightbar : 0), sel = menu.cursor == i && ok;
+        int ok = i == 0 ? menu.vib_ok : i == 1 ? menu.bar_ok : 1, lvl = i == 0 ? menu.vibration : (menu.bar_ok ? menu.lightbar : 0), sel = menu.cursor == i && ok;
         unsigned tone = !ok ? 70u : sel ? 255u : 150u;                       /* a grayed-out item is dim and cannot be selected */
-        snprintf(t, sizeof t, "%s: < %s >", i == 0 ? "VIBRATION" : "LIGHT BAR", i == 0 ? menu_level_name(lvl) : lvl ? "ON" : "OFF");
+        if (i == 2) {
+            snprintf(t, sizeof t, "CHANGE KEYS");
+        } else {
+            snprintf(t, sizeof t, "%s: < %s >", i == 0 ? "VIBRATION" : "LIGHT BAR", i == 0 ? menu_level_name(lvl) : lvl ? "ON" : "OFF");
+        }
         put_text(bx + (bw - (int)strlen(t) * 8) / 2, ry, t, tone, tone, tone);
         if (sel) {
             put_text(bx + 8, ry, ">", 255, 210, 60);
@@ -2381,8 +2402,11 @@ static void mt_build(void)
     mt_add(OP_CHECK, CK_OPTS, 22);                     /* Vibration and Light Bar are both Heavy at the start */
     mt_key(VK_RIGHT);                                  /* no pad here: both items are grayed out and do not change */
     mt_key(VK_DOWN);
-    mt_add(OP_CHECK, CK_CURSOR, 0);
+    mt_add(OP_CHECK, CK_CURSOR, 2);                    /* only Change keys can be chosen */
     mt_key(VK_RETURN);
+    mt_add(OP_CHECK, CK_SCREEN, MENU_KEYS);
+    mt_key(VK_ESCAPE);
+    mt_add(OP_CHECK, CK_SCREEN, MENU_CONTROLS);
     mt_key(VK_LEFT);
     mt_add(OP_CHECK, CK_OPTS, 22);
     mt_add(OP_CHECK, CK_SCREEN, MENU_CONTROLS);
@@ -3471,7 +3495,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show)
                 menu.vib_ok = vok;
                 menu.bar_ok = bok;
                 if (!bok && menu.cursor == 1 && menu.screen == MENU_CONTROLS) {
-                    menu.cursor = 0;
+                    menu.cursor = vok ? 0 : 2;
                 }
                 menu_dirty = 1;
             }

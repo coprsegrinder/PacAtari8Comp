@@ -12,8 +12,8 @@ Pause menu: **Resume Game, Graphics Options, Controls, Quit Game** (Controls is 
 
 | Action | Keyboard | Xbox / XInput pad | DualShock 4 | DualSense |
 |---|---|---|---|---|
-| Move | arrow keys, WASD | D-pad, left stick | D-pad, left stick | D-pad, left stick |
-| Fire | Ctrl, Z, X, Enter | A, B | Cross, Circle | Cross, Circle |
+| Move | arrow keys, WASD (the usual keys; Change keys changes them) | D-pad, left stick | D-pad, left stick | D-pad, left stick |
+| Fire | Ctrl, Z (X and Enter fired before C3) | A, B | Cross, Circle | Cross, Circle |
 | Start game | F2, Enter | Menu (Start) | Options | Options |
 | 1 or 2 players | F3 | View (Back) | Share | Create |
 | Starting level | F4 | X, Y | Square, Triangle | Square, Triangle |
@@ -100,3 +100,6 @@ Checked: `ctest menu_check` (cycle both ways, grayed-out items inert and skipped
 ## 8. `--device`, for looking at the pages (2026-11-26)
 
 `pacman_a8_play.exe --device xbox|ds4|dualsense` shows the Controls page (and enables Vibration and Light Bar as a pad would) as if that controller were in use, with none connected: for the README's pictures (`tools/make_screenshots.py`) and for looking at a page without the pad. It changes nothing else.
+
+## Change keys (C3, added 2026-12-09)
+Controls > **Change keys** opens a page with the eight game actions (the four directions, Fire, Start game, 1 or 2 players, Starting level), each with two places for a key. Left and Right choose the place, Enter waits for a key (the line says PRESS A KEY), Esc cancels, Delete empties the place, a key that another action already has changes places with the old key of this place, and a key that keeps its job (Esc, F1, F10, F11, Alt, Space, P, Delete) is refused with a note. "Reset the keys" puts the usual ones back; Restore Defaults leaves the keys alone. The Controls page shows the keys you chose. The keyboard drives both ports, so player 2 has no keys of its own (it never had). The keys are kept in `save/settings.ini` as `key_up`, `key_up2`, `key_down` ... `key_option2` (docs/73). Pad buttons are not changeable. Checks: `menu_check` (the page, capture, refusals, swaps, reset, Restore Defaults), `settings_check` (the words, bad and doubled keys), `controls_check`.

@@ -32,7 +32,7 @@ int main(void)
     n = settings_format(&a, text, sizeof text);               /* the defaults make a file that gives the defaults back */
     CHECK(n > 0 && n == strlen(text) && n < SETTINGS_MAX_TEXT && settings_format(&a, small, sizeof small) == 0);
     menu_init(&b, 1, 9, 0, 0);
-    CHECK(settings_parse(&b, text) == 10);
+    CHECK(settings_parse(&b, text) == 10 + 2 * KA_COUNT);
     CHECK(b.fullscreen == 0 && b.res == 5 && b.sound_volume == 10 && b.vibration == 2 && b.sound_filter == 1);
 
     for (i = 0; i < menu_resolution_count; i++) {             /* every choice survives the round trip */
@@ -48,7 +48,7 @@ int main(void)
             a.pause_away = j & 1;
             n = settings_format(&a, text, sizeof text);
             menu_init(&b, 0, 0, 0, 0);
-            CHECK(n > 0 && settings_parse(&b, text) == 10 && same(&a, &b));
+            CHECK(n > 0 && settings_parse(&b, text) == 10 + 2 * KA_COUNT && same(&a, &b));
         }
     }
 
@@ -57,6 +57,19 @@ int main(void)
     CHECK(settings_parse(&b, "\x01\x02 garbage \xff=\n=\n====\nvolume\n") == 0 && same(&b, &d));
     CHECK(settings_parse(&b, "volume=abc\nvolume=-5\nvolume=101\nvolume=5x\nmute=maybe\noutput_filter=loud\nfps=75x\nfps=61\nresolution=123x456\nresolution=1280x720x\ncrt_shader=vhs\ndisplay_mode=both\nvibration=max\n") == 0 && same(&b, &d));
 
+    menu_init(&a, 0, 5, 0, 0);                                /* the keys (C3): written as words, read back; anything unreadable, reserved or doubled gives the usual keys */
+    keymap_bind(&a.keys, KA_UP, 1, 'I');
+    keymap_bind(&a.keys, KA_FIRE, 1, 0);
+    keymap_bind(&a.keys, KA_SELECT, 1, 0x65);                 /* NUM 5 */
+    n = settings_format(&a, text, sizeof text);
+    CHECK(n > 0 && strstr(text, "key_up2=I\n") != NULL && strstr(text, "key_fire2=none\n") != NULL && strstr(text, "key_select2=NUM 5\n") != NULL && strstr(text, "key_start=F2\n") != NULL);
+    menu_init(&b, 1, 9, 0, 0);
+    CHECK(settings_parse(&b, text) > 0 && keymap_equal(&a.keys, &b.keys));
+    menu_init(&b, 1, 9, 0, 0);
+    CHECK(settings_parse(&b, "key_up=nonsense\nkey_down=s\n") == 0 && keymap_equal(&b.keys, &d.keys));        /* unreadable: all usual */
+    CHECK(settings_parse(&b, "key_up=f11\n") == 0 && keymap_equal(&b.keys, &d.keys));                        /* reserved */
+    CHECK(settings_parse(&b, "key_up=q\nkey_down=q\n") == 0 && keymap_equal(&b.keys, &d.keys));              /* given twice */
+    CHECK(settings_parse(&b, "KEY_FIRE = X \r\n") == 1 && b.keys.vk[KA_FIRE][0] == 'X' && b.keys.vk[KA_FIRE][1] == 'Z');   /* capitals and spaces; the other place stays as it was */
     menu_init(&b, 1, 9, 0, 0);                                /* the light bar is off or on; light and heavy of earlier files mean on */
     b.lightbar = 0;
     CHECK(settings_parse(&b, "light_bar=light\n") == 1 && b.lightbar == 2);
@@ -75,7 +88,7 @@ int main(void)
     n = settings_format(&b, text, sizeof text);
     CHECK(n > 0 && strstr(text, "resolution=window") != NULL);
     menu_init(&a, 1, 9, 0, 0);
-    CHECK(settings_parse(&a, text) == 9 && a.res == 9);
+    CHECK(settings_parse(&a, text) == 9 + 2 * KA_COUNT && a.res == 9);
 
     menu_init(&a, 0, 5, 0, 0);                                /* the window's place: written only when known, negative numbers allowed, taken only when both are there */
     n = settings_format(&a, text, sizeof text);
@@ -85,7 +98,7 @@ int main(void)
     a.win_y = 40;
     n = settings_format(&a, text, sizeof text);
     menu_init(&b, 1, 9, 0, 0);
-    CHECK(n > 0 && settings_parse(&b, text) == 12 && b.win_known == 1 && b.win_x == -1700 && b.win_y == 40);
+    CHECK(n > 0 && settings_parse(&b, text) == 12 + 2 * KA_COUNT && b.win_known == 1 && b.win_x == -1700 && b.win_y == 40);
     menu_init(&b, 1, 9, 0, 0);
     CHECK(settings_parse(&b, "window_x=10\n") == 1 && b.win_known == 0);
     CHECK(settings_parse(&b, "window_y=junk\n") == 0 && b.win_known == 0);

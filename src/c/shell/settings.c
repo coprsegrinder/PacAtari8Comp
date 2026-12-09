@@ -45,6 +45,26 @@ size_t settings_format(const Menu *m, char *buf, size_t cap)
                  "pause_on_focus_loss=%s\n",
                  m->fullscreen ? "fullscreen" : "windowed", resbuf, fpsbuf, crt_keys[(m->crt >= 0 && m->crt < 4) ? m->crt : 0], level_keys[(m->vibration >= 0 && m->vibration < 3) ? m->vibration : 2],
                  m->lightbar ? "on" : "off", m->sound_volume * 10, m->sound_mute ? "on" : "off", filter_keys[(m->sound_filter >= 0 && m->sound_filter < 3) ? m->sound_filter : 1], m->pause_away ? "on" : "off");
+    {
+        int a, s;
+        for (a = 0; n > 0 && (size_t)n < cap && a < KA_COUNT; a++) {
+            for (s = 0; s < 2; s++) {
+                char name[20], word[KM_NAME_CHARS];
+                int k;
+                if (m->keys.vk[a][s] == 0) {
+                    snprintf(word, sizeof word, "none");
+                } else {
+                    keymap_key_name(m->keys.vk[a][s], word);
+                }
+                keymap_setting_name(a, s, name);
+                k = snprintf(buf + n, cap - (size_t)n, "%s=%s\n", name, word);
+                if (k <= 0 || (size_t)k >= cap - (size_t)n) {
+                    return 0;
+                }
+                n += k;
+            }
+        }
+    }
     if (n > 0 && (size_t)n < cap && m->win_known) {
         int k = snprintf(buf + n, cap - (size_t)n, "window_x=%d\nwindow_y=%d\n", m->win_x, m->win_y);
         if (k <= 0 || (size_t)k >= cap - (size_t)n) {
@@ -159,12 +179,52 @@ static int take(Menu *m, const char *key, const char *v)
     return 0;
 }
 
+/* the keys of the file (C3): `word[a][s]` is what the file says for a place ("" when it says nothing); the usual keys when anything is unreadable, reserved or given twice */
+static int take_keys(Menu *m, char word[KA_COUNT][2][KM_NAME_CHARS])
+{
+    KeyMap map;
+    int a, s, any = 0, given = 0;
+
+    keymap_defaults(&map);
+    for (a = 0; a < KA_COUNT; a++) {
+        for (s = 0; s < 2; s++) {
+            int vk = map.vk[a][s], b, t;
+
+            if (word[a][s][0] != '\0') {
+                vk = strcmp(word[a][s], "none") == 0 ? 0 : keymap_key_from_name(word[a][s]);
+                if (vk == 0 && strcmp(word[a][s], "none") != 0) {
+                    return 0;
+                }
+                if (vk != 0 && keymap_reserved(vk)) {
+                    return 0;
+                }
+                any = 1;
+                given++;
+            }
+            for (b = 0; vk != 0 && b < a + 1; b++) {                    /* given twice? */
+                for (t = 0; t < 2 && !(b == a && t >= s); t++) {
+                    if (map.vk[b][t] == vk) {
+                        return 0;
+                    }
+                }
+            }
+            map.vk[a][s] = (unsigned char)vk;
+        }
+    }
+    if (any) {
+        m->keys = map;
+    }
+    return given;
+}
+
 int settings_parse(Menu *m, const char *text)
 {
     char line[160];
+    char kword[KA_COUNT][2][KM_NAME_CHARS];
     int taken = 0;
     const char *p = text;
 
+    memset(kword, 0, sizeof kword);
     while (*p != '\0') {
         size_t n = 0;
         char *eq, *k, *v, *e;
@@ -209,8 +269,22 @@ int settings_parse(Menu *m, const char *text)
         for (e = v; *e != '\0'; e++) {
             *e = (char)tolower((unsigned char)*e);
         }
+        if (strncmp(k, "key_", 4) == 0) {
+            int a, s;
+            for (a = 0; a < KA_COUNT; a++) {
+                for (s = 0; s < 2; s++) {
+                    char name[20];
+                    keymap_setting_name(a, s, name);
+                    if (strcmp(k, name) == 0 && strlen(v) < KM_NAME_CHARS) {
+                        strcpy(kword[a][s], v);
+                    }
+                }
+            }
+            continue;
+        }
         taken += take(m, k, v);
     }
+    taken += take_keys(m, kword);
     m->win_known = (m->win_known & 1) || (m->win_known & 6) == 6;   /* both numbers are there, or the place was known already */
     return taken;
 }

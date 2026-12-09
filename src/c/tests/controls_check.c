@@ -75,7 +75,7 @@ static void test_table(void)
 
         CHECK(!controls_is_pad(CD_KEYBOARD) && controls_is_pad(CD_XINPUT) && controls_is_pad(CD_DS4) && controls_is_pad(CD_DUALSENSE));
         CHECK(has_key(k, nk, "F1") && has_key(k, nk, "F2") && has_key(k, nk, "F3") && has_key(k, nk, "F4") && has_key(k, nk, "F11") && has_key(k, nk, "ESC"));   /* the keys the help names */
-        CHECK(has_key(k, nk, "CTRL") && has_key(k, nk, "Z") && has_key(k, nk, "X") && has_key(k, nk, "SPACE") && has_key(k, nk, "WASD") && has_icon(k, nk, IC_ARROWS));
+        CHECK(has_key(k, nk, "CTRL") && has_key(k, nk, "Z") && has_key(k, nk, "W") && has_key(k, nk, "UP") && has_key(k, nk, "SPACE") && has_key(k, nk, "ENTER"));
         CHECK(!has_icon(x, nx, IC_KEY) && !has_icon(p4, n4, IC_KEY) && !has_icon(ps, n5, IC_KEY));                       /* a pad shows no keys */
         CHECK(has_icon(x, nx, IC_XA) && has_icon(x, nx, IC_XB) && has_icon(x, nx, IC_XX) && has_icon(x, nx, IC_XY) && has_icon(x, nx, IC_XMENU) && has_icon(x, nx, IC_XVIEW));
         CHECK(!has_icon(x, nx, IC_CROSS) && !has_icon(x, nx, IC_OPTIONS));
