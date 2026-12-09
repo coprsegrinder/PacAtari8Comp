@@ -336,16 +336,20 @@ static void test_controls_page(void)
         m.device = d;
         n = menu_lines(&m, l);
         CHECK(l[0].heading && strstr(l[0].text, "CONTROLS") != NULL);
-        CHECK(strcmp(l[1].text, controls_device_name(d)) == 0);
+        CHECK(strstr(l[1].text, controls_device_name(d)) != NULL && l[1].item && l[1].selected);
         CHECK(n == 3 + nr + 1 + 3 + 1 && n <= MENU_MAX_LINES);
         for (i = 0; i < nr; i++) {
             CHECK(strcmp(l[3 + i].text, rows[i].action) == 0 && !l[3 + i].item);
         }
     }
-    m.device = CD_DS4;                                     /* the two items under the list: Vibration, Light Bar */
+    m.device = CD_DS4;                                     /* under the list: Change bindings (greyed on a pad), Vibration, Light Bar */
     n = menu_lines(&m, l);
-    CHECK(l[n - 4].item && l[n - 4].selected && strstr(l[n - 4].text, "VIBRATION: < HEAVY >") && l[n - 3].item && !l[n - 3].selected && strstr(l[n - 3].text, "LIGHT BAR: < ON >"));
-    CHECK(m.vibration == 2 && m.lightbar == 2 && !l[n - 4].disabled && !l[n - 3].disabled);
+    CHECK(l[n - 4].item && l[n - 4].disabled && !l[n - 4].selected && strstr(l[n - 4].text, "CHANGE BINDINGS: KEYBOARD ONLY"));
+    menu_key(&m, MK_DOWN);                                 /* the cursor skips the greyed row */
+    CHECK(m.cursor == 2);
+    n = menu_lines(&m, l);
+    CHECK(l[n - 3].item && l[n - 3].selected && strstr(l[n - 3].text, "VIBRATION: < HEAVY >") && l[n - 2].item && !l[n - 2].selected && strstr(l[n - 2].text, "LIGHT BAR: < ON >"));
+    CHECK(m.vibration == 2 && m.lightbar == 2 && !l[n - 3].disabled && !l[n - 2].disabled);
     menu_key(&m, MK_RIGHT);                                /* Vibration: right and select go Off -> Light -> Heavy -> Off, left the other way; Light Bar: Off <-> On */
     CHECK(m.vibration == 0 && m.lightbar == 2 && !m.changed && !m.quit);
     menu_key(&m, MK_SELECT);
@@ -354,32 +358,31 @@ static void test_controls_page(void)
     menu_key(&m, MK_LEFT);
     CHECK(m.vibration == 2);
     menu_key(&m, MK_DOWN);
-    CHECK(m.cursor == 1);
+    CHECK(m.cursor == 3);
     menu_key(&m, MK_LEFT);
     CHECK(m.lightbar == 0);
     n = menu_lines(&m, l);
-    CHECK(strstr(l[n - 4].text, "VIBRATION: < HEAVY >") && strstr(l[n - 3].text, "LIGHT BAR: < OFF >") && l[n - 3].selected);
+    CHECK(strstr(l[n - 3].text, "VIBRATION: < HEAVY >") && strstr(l[n - 2].text, "LIGHT BAR: < OFF >") && l[n - 2].selected);
     menu_key(&m, MK_LEFT);
     n = menu_lines(&m, l);
-    CHECK(m.lightbar == 2 && strstr(l[n - 3].text, "LIGHT BAR: < ON >"));
+    CHECK(m.lightbar == 2 && strstr(l[n - 2].text, "LIGHT BAR: < ON >"));
     menu_key(&m, MK_SELECT);
     CHECK(m.lightbar == 0);
     menu_key(&m, MK_SELECT);
     m.bar_ok = 0;                                          /* no PlayStation pad: Light Bar is grayed out, shows OFF, cannot be chosen or changed, the cursor skips it */
     m.lightbar = 2;
     n = menu_lines(&m, l);
-    CHECK(l[n - 3].disabled && !l[n - 3].selected && strstr(l[n - 3].text, "LIGHT BAR: < OFF >") && !l[n - 4].disabled);
+    CHECK(l[n - 2].disabled && !l[n - 2].selected && strstr(l[n - 2].text, "LIGHT BAR: < OFF >") && !l[n - 3].disabled);
     menu_key(&m, MK_RIGHT);
     CHECK(m.lightbar == 2);
     menu_key(&m, MK_DOWN);
-    CHECK(m.cursor == 0 || m.cursor == 2);                  /* from Light Bar, which cannot be chosen: on to Change keys */
+    CHECK(m.cursor == 0);                                  /* from Light Bar, which cannot be chosen: on round to the Device row */
     m.vib_ok = 0;                                          /* no pad at all: both are grayed out and do nothing */
     m.vibration = 2;
     n = menu_lines(&m, l);
-    CHECK(l[n - 4].disabled && l[n - 3].disabled && !l[n - 4].selected && !l[n - 3].selected);
-    menu_key(&m, MK_RIGHT);
+    CHECK(l[n - 3].disabled && l[n - 2].disabled && !l[n - 3].selected && !l[n - 2].selected);
     menu_key(&m, MK_DOWN);
-    CHECK(m.vibration == 2 && m.cursor == 2);               /* only Change keys can be chosen */
+    CHECK(m.vibration == 2 && m.cursor == 0);               /* only the Device row can be chosen */
     m.vib_ok = 1;
     m.bar_ok = 1;
     menu_key(&m, MK_HELP);                                 /* the help from here, and back to the page */
@@ -417,8 +420,8 @@ static void test_keys_page(void)
     m.vib_ok = 0;
     m.bar_ok = 0;
     m.screen = MENU_CONTROLS;
-    menu_key(&m, MK_DOWN);                                 /* no pad: only Change keys can be chosen */
-    CHECK(m.cursor == 2);
+    menu_key(&m, MK_DOWN);                                 /* no pad, the keyboard shown: the Device row, then Change bindings */
+    CHECK(m.cursor == 1);
     menu_key(&m, MK_RIGHT);
     CHECK(m.screen == MENU_CONTROLS);                      /* right does not open it */
     menu_key(&m, MK_SELECT);
@@ -455,10 +458,20 @@ static void test_keys_page(void)
     CHECK(keymap_equal(&m.keys, &usual) && m.keys_changed);                                               /* Reset the keys */
     menu_key(&m, MK_DOWN);
     menu_key(&m, MK_SELECT);                               /* Back */
-    CHECK(m.screen == MENU_CONTROLS && m.cursor == 2);
+    CHECK(m.screen == MENU_CONTROLS && m.cursor == 1);
     menu_key(&m, MK_SELECT);
     menu_key(&m, MK_BACK);
-    CHECK(m.screen == MENU_CONTROLS && m.cursor == 2);     /* Esc goes back a page */
+    CHECK(m.screen == MENU_CONTROLS && m.cursor == 1);     /* Esc goes back a page */
+    menu_key(&m, MK_UP);                                   /* the Device row: Right and Left browse the devices; a pad has fixed buttons */
+    CHECK(m.cursor == 0);
+    menu_key(&m, MK_RIGHT);
+    CHECK(m.device == CD_XINPUT);
+    menu_key(&m, MK_DOWN);
+    CHECK(m.cursor == 0);                                  /* nothing else is offered here: no Change bindings on a pad, no pad to rumble */
+    menu_key(&m, MK_LEFT);
+    CHECK(m.device == CD_KEYBOARD);
+    menu_key(&m, MK_DOWN);
+    CHECK(m.cursor == 1);
     menu_key(&m, MK_SELECT);
     menu_key(&m, MK_SELECT);
     menu_capture(&m, 'X');                                 /* keys are kept by Restore Defaults */

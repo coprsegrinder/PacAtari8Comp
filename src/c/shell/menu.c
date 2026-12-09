@@ -162,10 +162,12 @@ static void toggle_mode(Menu *m)
     m->changed = 1;
 }
 
-/* the Controls page's items: 0 Vibration and 1 Light Bar (when a pad can use them), 2 Change keys (always) */
+/* the Controls page's items, top to bottom as drawn (the same order in every port): 0 Device, 1 Change bindings (the keyboard only: a pad's buttons are fixed),
+   2 Vibration and 3 Light Bar (when a pad can use them) */
+#define CONTROLS_ITEMS 4
 static int controls_item_offered(const Menu *m, int i)
 {
-    return i == 0 ? m->vib_ok : i == 1 ? m->bar_ok : 1;
+    return i == 0 ? 1 : i == 1 ? m->device == CD_KEYBOARD : i == 2 ? m->vib_ok : m->bar_ok;
 }
 
 int menu_capture(Menu *m, int vk)
@@ -366,12 +368,12 @@ void menu_key(Menu *m, MenuKey k)
                 snprintf(m->note, sizeof m->note, "THE KEYS ARE BACK TO THE USUAL ONES");
             } else {
                 m->screen = MENU_CONTROLS;
-                m->cursor = 2;
+                m->cursor = 1;
             }
             break;
         case MK_BACK:
             m->screen = MENU_CONTROLS;
-            m->cursor = 2;
+            m->cursor = 1;
             break;
         default:
             break;
@@ -382,9 +384,9 @@ void menu_key(Menu *m, MenuKey k)
         switch (k) {
         case MK_UP:
         case MK_DOWN: {
-            int step = k == MK_DOWN ? 1 : 2, tries;
-            for (tries = 0; tries < 3; tries++) {                         /* a grayed-out item is skipped */
-                m->cursor = (m->cursor + step) % 3;
+            int step = k == MK_DOWN ? 1 : CONTROLS_ITEMS - 1, tries;
+            for (tries = 0; tries < CONTROLS_ITEMS; tries++) {            /* a grayed-out item is skipped */
+                m->cursor = (m->cursor + step) % CONTROLS_ITEMS;
                 if (controls_item_offered(m, m->cursor)) {
                     break;
                 }
@@ -394,14 +396,16 @@ void menu_key(Menu *m, MenuKey k)
         case MK_LEFT:
         case MK_RIGHT:
         case MK_SELECT:
-            if (m->cursor == 2 && k == MK_SELECT) {
+            if (m->cursor == 0) {                                          /* the device whose bindings are listed */
+                m->device = (m->device + (k == MK_LEFT ? CD_COUNT - 1 : 1)) % CD_COUNT;
+            } else if (m->cursor == 1 && k == MK_SELECT && m->device == CD_KEYBOARD) {
                 m->screen = MENU_KEYS;
                 m->cursor = 0;
                 m->key_slot = 0;
                 m->note[0] = '\0';
-            } else if (m->cursor == 0 && m->vib_ok) {
+            } else if (m->cursor == 2 && m->vib_ok) {
                 m->vibration = (m->vibration + (k == MK_LEFT ? 2 : 1)) % 3;
-            } else if (m->cursor == 1 && m->bar_ok) {
+            } else if (m->cursor == 3 && m->bar_ok) {
                 m->lightbar = m->lightbar ? 0 : 2;       /* off, on */
             }
             break;
@@ -557,20 +561,21 @@ int menu_lines(const Menu *m, MenuLine out[MENU_MAX_LINES])
         int nr = controls_rows_keys(m->device, &m->keys, rows), i;
 
         put_line(&out[n++], "CONTROLS", 1, 0, 0);
-        snprintf(buf, sizeof buf, "%s", controls_device_name(m->device));
-        put_line(&out[n++], buf, 0, 0, 0);
+        snprintf(buf, sizeof buf, "DEVICE: < %s >", controls_device_name(m->device));
+        put_line(&out[n++], buf, 0, 1, m->cursor == 0);
         put_line(&out[n++], "", 0, 0, 0);
         for (i = 0; i < nr && n < MENU_MAX_LINES - 5; i++) {
             put_line(&out[n++], rows[i].action, 0, 0, 0);
         }
         put_line(&out[n++], "", 0, 0, 0);
+        put_line(&out[n++], m->device == CD_KEYBOARD ? "CHANGE BINDINGS" : "CHANGE BINDINGS: KEYBOARD ONLY", 0, 1, m->cursor == 1 && m->device == CD_KEYBOARD);
+        out[n - 1].disabled = m->device != CD_KEYBOARD;
         snprintf(buf, sizeof buf, "VIBRATION: < %s >", menu_level_name(m->vibration));
-        put_line(&out[n++], buf, 0, 1, m->cursor == 0 && m->vib_ok);
+        put_line(&out[n++], buf, 0, 1, m->cursor == 2 && m->vib_ok);
         out[n - 1].disabled = !m->vib_ok;
         snprintf(buf, sizeof buf, "LIGHT BAR: < %s >", m->bar_ok && m->lightbar ? "ON" : "OFF");
-        put_line(&out[n++], buf, 0, 1, m->cursor == 1 && m->bar_ok);
+        put_line(&out[n++], buf, 0, 1, m->cursor == 3 && m->bar_ok);
         out[n - 1].disabled = !m->bar_ok;
-        put_line(&out[n++], "CHANGE KEYS", 0, 1, m->cursor == 2);
         put_line(&out[n++], "ESC: BACK", 0, 0, 0);
     } else if (m->screen == MENU_GRAPHICS) {
         menu_size(m, &w, &h);

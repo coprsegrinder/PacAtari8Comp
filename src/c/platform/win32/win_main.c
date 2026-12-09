@@ -1893,7 +1893,14 @@ static void draw_controls(void)
     by = (RENDER_H - bh) / 2;
     draw_panel(bx, by, bw, bh);
     put_text(bx + (bw - 8 * 8) / 2, by + 8, "CONTROLS", 255, 210, 60);
-    put_text(bx + (bw - (int)strlen(name) * 8) / 2, by + 21, name, 230, 230, 230);
+    {
+        char dv[40];
+        snprintf(dv, sizeof dv, "DEVICE: < %s >", name);
+        put_text(bx + (bw - (int)strlen(dv) * 8) / 2, by + 21, dv, menu.cursor == 0 ? 255u : 230u, menu.cursor == 0 ? 255u : 230u, menu.cursor == 0 ? 255u : 230u);
+        if (menu.cursor == 0) {
+            put_text(bx + 8, by + 21, ">", 255, 210, 60);
+        }
+    }
     ry = by + 38;
     for (i = 0; i < nr; i++, ry += 15) {
         unsigned tone = rows[i].n > 0 ? 200u : 150u;
@@ -1903,14 +1910,14 @@ static void draw_controls(void)
         }
     }
     ry += 8;
-    for (i = 0; i < 3; i++, ry += 14) {                      /* the three items: Vibration, Light Bar, Change keys */
+    for (i = 0; i < 3; i++, ry += 14) {                      /* the three items, in the order every port has: Change bindings, Vibration, Light Bar (cursor 1 to 3) */
         char t[40];
-        int ok = i == 0 ? menu.vib_ok : i == 1 ? menu.bar_ok : 1, lvl = i == 0 ? menu.vibration : (menu.bar_ok ? menu.lightbar : 0), sel = menu.cursor == i && ok;
+        int ok = i == 0 ? menu.device == CD_KEYBOARD : i == 1 ? menu.vib_ok : menu.bar_ok, lvl = i == 1 ? menu.vibration : (menu.bar_ok ? menu.lightbar : 0), sel = menu.cursor == i + 1 && ok;
         unsigned tone = !ok ? 70u : sel ? 255u : 150u;                       /* a grayed-out item is dim and cannot be selected */
-        if (i == 2) {
-            snprintf(t, sizeof t, "CHANGE KEYS");
+        if (i == 0) {
+            snprintf(t, sizeof t, ok ? "CHANGE BINDINGS" : "CHANGE BINDINGS: KEYBOARD ONLY");
         } else {
-            snprintf(t, sizeof t, "%s: < %s >", i == 0 ? "VIBRATION" : "LIGHT BAR", i == 0 ? menu_level_name(lvl) : lvl ? "ON" : "OFF");
+            snprintf(t, sizeof t, "%s: < %s >", i == 1 ? "VIBRATION" : "LIGHT BAR", i == 1 ? menu_level_name(lvl) : lvl ? "ON" : "OFF");
         }
         put_text(bx + (bw - (int)strlen(t) * 8) / 2, ry, t, tone, tone, tone);
         if (sel) {
@@ -2400,9 +2407,8 @@ static void mt_build(void)
     mt_add(OP_CHECK, CK_SCREEN, MENU_CONTROLS);
     mt_add(OP_CHECK, CK_CONTROLS, 0);                  /* the page shows the keyboard here (no pad), and its picture holds the icons */
     mt_add(OP_CHECK, CK_OPTS, 22);                     /* Vibration and Light Bar are both Heavy at the start */
-    mt_key(VK_RIGHT);                                  /* no pad here: both items are grayed out and do not change */
-    mt_key(VK_DOWN);
-    mt_add(OP_CHECK, CK_CURSOR, 2);                    /* only Change keys can be chosen */
+    mt_key(VK_DOWN);                                   /* no pad here: Vibration and Light Bar are grayed out and cannot be chosen */
+    mt_add(OP_CHECK, CK_CURSOR, 1);                    /* the Device row, then Change bindings */
     mt_key(VK_RETURN);
     mt_add(OP_CHECK, CK_SCREEN, MENU_KEYS);
     mt_key(VK_ESCAPE);
@@ -3487,6 +3493,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show)
         }
         toast_tick_now();
         {
+            static int last_cd = -1;
             int cd = controls_device();                          /* the Controls page follows the device the player touched last */
             int vok = opt.device != CD_KEYBOARD || pad_kind_of[0] != 0 || pad_kind_of[1] != 0;             /* Vibration needs a pad, Light Bar a DualShock 4 or a DualSense */
             int bok = opt.device >= CD_DS4 || pad_kind_of[0] >= CD_DS4 || pad_kind_of[1] >= CD_DS4;
@@ -3494,12 +3501,13 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show)
             if (vok != menu.vib_ok || bok != menu.bar_ok) {
                 menu.vib_ok = vok;
                 menu.bar_ok = bok;
-                if (!bok && menu.cursor == 1 && menu.screen == MENU_CONTROLS) {
-                    menu.cursor = vok ? 0 : 2;
+                if (!bok && menu.cursor == 3 && menu.screen == MENU_CONTROLS) {
+                    menu.cursor = vok ? 2 : 0;
                 }
                 menu_dirty = 1;
             }
-            if (cd != menu.device) {
+            if (cd != last_cd) {                                 /* (the Device row can browse to another device: only a change of the touched one moves it back) */
+                last_cd = cd;
                 menu.device = cd;
                 menu_dirty = 1;
             }

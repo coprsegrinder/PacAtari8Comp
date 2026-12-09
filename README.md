@@ -46,7 +46,7 @@ All pictures are the program's own output (`python -I tools/make_screenshots.py`
 | Pause menu | Esc | Menu + View together |
 | Help / Full screen | F1 / F11, Alt+Enter | |
 
-Every key above except Esc, F1, F11, Space and P can be changed: **Controls > Change keys** gives each action two keys of your choice (Enter waits for a key, Delete empties a place, a key another action has changes places; Reset the keys puts the usual ones back; Restore Defaults leaves them). They are kept in `save/settings.ini`.
+Every key above except Esc, F1, F11, Space and P can be changed: **Controls > Change bindings** gives each action two keys of your choice (Enter waits for a key, Delete empties a place, a key another action has changes places; Reset the keys puts the usual ones back; Restore Defaults leaves them). They are kept in `save/settings.ini`.
 
 The **pause menu** (the game is paused while it is open): **Graphics Options** (windowed or borderless fullscreen, 20 resolutions, FPS from native 59.92 to uncapped with in-between pictures, three CRT shaders), **Controls** (the controls of the device you are using, with its icons; vibration: Off / Light / Heavy; light bar: Off / On), **Achievements** (27, with a toast, a chime and a gold flash on the pad when one is earned), **Sound** (master volume, mute, output filter Off / Soft / Warm). The game itself - its rules, speed, sounds - is the original's; the Select / Option / Start choices work as on the real machine.
 
