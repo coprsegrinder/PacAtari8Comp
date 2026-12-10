@@ -2530,7 +2530,6 @@ static void mt_build(void)
     mt_key(VK_DOWN);                                   /* the CRT shader: each of the three, in the running game, its picture read back from the OpenGL window */
     mt_key(VK_DOWN);
     mt_key(VK_DOWN);
-    mt_key(VK_DOWN);
     mt_add(OP_CHECK, CK_CURSOR, 4);
     for (i = 1; i <= 4; i++) {
         mt_key(VK_RIGHT);                              /* 1, 2, 3, then 0 again: off */
@@ -2558,6 +2557,7 @@ static void mt_build(void)
     mt_key(VK_ESCAPE);
     mt_add(OP_CHECK, CK_SCREEN, MENU_MAIN);
     mt_key(VK_UP);
+    mt_key(VK_UP);                                     /* (past New Game) */
     mt_add(OP_CHECK, CK_CURSOR, 0);
     mt_key(VK_RETURN);                                 /* Resume Game */
     mt_add(OP_CHECK, CK_SCREEN, MENU_CLOSED);
