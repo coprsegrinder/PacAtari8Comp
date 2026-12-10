@@ -43,9 +43,10 @@ size_t settings_format(const Menu *m, char *buf, size_t cap)
                  "mute=%s\n"
                  "output_filter=%s\n"
                  "pause_on_focus_loss=%s\n"
-                 "frame_counter=%s\n",
+                 "frame_counter=%s\n"
+                 "scaling=%s\n",
                  m->fullscreen ? "fullscreen" : "windowed", resbuf, fpsbuf, crt_keys[(m->crt >= 0 && m->crt < 4) ? m->crt : 0], level_keys[(m->vibration >= 0 && m->vibration < 3) ? m->vibration : 2],
-                 m->lightbar ? "on" : "off", m->sound_volume * 10, m->sound_mute ? "on" : "off", filter_keys[(m->sound_filter >= 0 && m->sound_filter < 3) ? m->sound_filter : 1], m->pause_away ? "on" : "off", m->frame_counter ? "on" : "off");
+                 m->lightbar ? "on" : "off", m->sound_volume * 10, m->sound_mute ? "on" : "off", filter_keys[(m->sound_filter >= 0 && m->sound_filter < 3) ? m->sound_filter : 1], m->pause_away ? "on" : "off", m->frame_counter ? "on" : "off", m->sharp ? "sharp" : "fill");
     {
         int a, s;
         for (a = 0; n > 0 && (size_t)n < cap && a < KA_COUNT; a++) {
@@ -163,6 +164,11 @@ static int take(Menu *m, const char *key, const char *v)
     } else if (strcmp(key, "mute") == 0) {
         if (strcmp(v, "on") == 0 || strcmp(v, "off") == 0) {
             m->sound_mute = v[1] == 'n';
+            return 1;
+        }
+    } else if (strcmp(key, "scaling") == 0) {
+        if (strcmp(v, "sharp") == 0 || strcmp(v, "fill") == 0) {
+            m->sharp = v[0] == 's';
             return 1;
         }
     } else if (strcmp(key, "frame_counter") == 0) {

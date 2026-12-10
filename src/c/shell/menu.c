@@ -23,7 +23,7 @@ const int menu_crt_count = (int)(sizeof menu_crt_names / sizeof menu_crt_names[0
 
 #define MAIN_ITEMS 9        /* Resume Game, New Game, Graphics Options, Sound, Controls, Achievements, Statistics, Restore Defaults, Quit Game */
 #define SOUND_ITEMS 4       /* Master Volume, Mute, Output Filter, Back */
-#define GRAPHICS_ITEMS 7    /* Frame Rate, Frame Counter, Display Mode, Resolution, CRT Filter, Pause When Left, Back */
+#define GRAPHICS_ITEMS 8    /* Frame Rate, Frame Counter, Display Mode, Resolution, Scaling, CRT Filter, Pause When Left, Back */
 
 void menu_init(Menu *m, int fullscreen, int res, int custom_w, int custom_h)
 {
@@ -35,6 +35,7 @@ void menu_init(Menu *m, int fullscreen, int res, int custom_w, int custom_h)
     m->sound_volume = 10;
     m->sound_filter = 1;
     m->pause_away = 1;
+    m->sharp = 1;
     m->bar_ok = 1;
     keymap_defaults(&m->keys);
     m->fullscreen = fullscreen != 0;
@@ -140,6 +141,7 @@ void menu_restore_defaults(Menu *m)
     m->sound_filter = 1;
     m->pause_away = 1;
     m->frame_counter = 0;
+    m->sharp = 1;
     if (m->fullscreen != fullscreen || m->res != res) {
         m->changed = 1;
     }
@@ -533,8 +535,10 @@ void menu_key(Menu *m, MenuKey k)
         } else if (m->cursor == 3) {
             step_resolution(m, k == MK_LEFT ? -1 : 1);
         } else if (m->cursor == 4) {
-            step_crt(m, k == MK_LEFT ? -1 : 1);
+            m->sharp = !m->sharp;
         } else if (m->cursor == 5) {
+            step_crt(m, k == MK_LEFT ? -1 : 1);
+        } else if (m->cursor == 6) {
             m->pause_away = !m->pause_away;
         } else if (k == MK_SELECT) {                      /* the Back row */
             m->screen = MENU_MAIN;
@@ -772,18 +776,20 @@ int menu_lines(const Menu *m, MenuLine out[MENU_MAX_LINES])
         put_line(&out[n++], buf, 0, 1, m->cursor == 2);
         snprintf(buf, sizeof buf, "RESOLUTION: < %d X %d (%s) >", w, h, m->res >= 0 ? menu_resolutions[m->res].aspect : "WINDOW");
         put_line(&out[n++], buf, 0, 1, m->cursor == 3);
-        snprintf(buf, sizeof buf, "CRT FILTER: < %s >%s", menu_crt_names[m->crt], m->crt_unavailable && m->crt == 0 ? " (NOT AVAILABLE)" : "");
+        snprintf(buf, sizeof buf, "SCALING: < %s >", m->sharp ? "SHARP" : "FILL");
         put_line(&out[n++], buf, 0, 1, m->cursor == 4);
-        snprintf(buf, sizeof buf, "PAUSE WHEN LEFT: < %s >", m->pause_away ? "ON" : "OFF");
+        snprintf(buf, sizeof buf, "CRT FILTER: < %s >%s", menu_crt_names[m->crt], m->crt_unavailable && m->crt == 0 ? " (NOT AVAILABLE)" : "");
         put_line(&out[n++], buf, 0, 1, m->cursor == 5);
-        put_line(&out[n++], "BACK", 0, 1, m->cursor == 6);
+        snprintf(buf, sizeof buf, "PAUSE WHEN LEFT: < %s >", m->pause_away ? "ON" : "OFF");
+        put_line(&out[n++], buf, 0, 1, m->cursor == 6);
+        put_line(&out[n++], "BACK", 0, 1, m->cursor == 7);
         put_line(&out[n++], "", 0, 0, 0);
         put_line(&out[n++], "ESC: BACK", 0, 0, 0);
     }
     return n;
 }
 
-void display_fit(int cw, int ch, int aw, int ah, DisplayRect *r)
+void display_fit(int cw, int ch, int aw, int ah, int sharp, DisplayRect *r)
 {
     int fw, fh, s, ox, oy;
 
@@ -809,7 +815,11 @@ void display_fit(int cw, int ch, int aw, int ah, DisplayRect *r)
     if (ah / MENU_PICTURE_H < s) {
         s = ah / MENU_PICTURE_H;
     }
-    if (s >= 1 && (long)s * MENU_PICTURE_W * 100 >= (long)fw * MENU_FILL_PERCENT) {
+    if (!sharp && fw % MENU_PICTURE_W == 0 && fh == fw / MENU_PICTURE_W * MENU_PICTURE_H) {
+        s = fw / MENU_PICTURE_W;                                          /* Fill that happens to be a whole number */
+        sharp = 1;
+    }
+    if (s >= 1 && sharp) {
         r->w = s * MENU_PICTURE_W;
         r->h = s * MENU_PICTURE_H;
         r->scale_num = s;

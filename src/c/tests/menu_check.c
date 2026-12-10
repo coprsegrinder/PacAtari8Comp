@@ -179,8 +179,8 @@ static void test_fps(void)
     menu_key(&m, MK_SELECT);                               /* the graphics options: the frame rate is the first row */
     CHECK(m.cursor == 0 && !m.fps_changed && !m.changed);
     n = menu_lines(&m, l);
-    CHECK(n == 11 && l[2].item && l[2].selected && strstr(l[2].text, "FRAME RATE: < 180 >") != NULL && l[3].item && !l[3].selected && strstr(l[3].text, "FRAME COUNTER: < OFF >") != NULL);
-    CHECK(strstr(l[6].text, "CRT FILTER: < OFF >") != NULL);
+    CHECK(n == 12 && l[2].item && l[2].selected && strstr(l[2].text, "FRAME RATE: < 180 >") != NULL && l[3].item && !l[3].selected && strstr(l[3].text, "FRAME COUNTER: < OFF >") != NULL);
+    CHECK(strstr(l[7].text, "CRT FILTER: < OFF >") != NULL);
     start = m.fps;
     menu_key(&m, MK_RIGHT);
     CHECK(m.fps == start + 1 && m.fps_changed && !m.changed && menu_fps(&m) == MENU_FPS_UNCAPPED);
@@ -201,16 +201,24 @@ static void test_fps(void)
     CHECK(m.fps == 1);
     m.fps_changed = 0;
     menu_key(&m, MK_UP);                                   /* wrap: up from the frame rate is the last row, Back */
-    CHECK(m.cursor == 6);
+    CHECK(m.cursor == 7);
     menu_key(&m, MK_UP);                                   /* then Pause When Left */
-    CHECK(m.cursor == 5 && m.pause_away == 1);
+    CHECK(m.cursor == 6 && m.pause_away == 1);
     m.changed = 0;
     menu_key(&m, MK_SELECT);
     CHECK(m.pause_away == 0 && !m.changed && !m.fps_changed && !m.crt_changed);
     menu_key(&m, MK_LEFT);
     CHECK(m.pause_away == 1);
     menu_key(&m, MK_UP);                                   /* the CRT shader */
-    CHECK(m.cursor == 4);
+    CHECK(m.cursor == 5);
+    menu_key(&m, MK_UP);                                   /* Scaling: Sharp to start with, a switch */
+    CHECK(m.cursor == 4 && m.sharp == 1);
+    menu_key(&m, MK_RIGHT);
+    CHECK(m.sharp == 0 && !m.changed && !m.fps_changed);
+    menu_lines(&m, l);
+    CHECK(strstr(l[6].text, "SCALING: < FILL >") != NULL);
+    menu_key(&m, MK_SELECT);
+    CHECK(m.sharp == 1);
     menu_key(&m, MK_UP);                                   /* the other items are still there and do not touch the FPS */
     menu_key(&m, MK_RIGHT);
     CHECK(m.res != 5 && m.changed && !m.fps_changed && m.fps == 1);
@@ -248,12 +256,13 @@ static void test_crt(void)
     menu_key(&m, MK_DOWN);
     menu_key(&m, MK_DOWN);
     menu_key(&m, MK_DOWN);
-    CHECK(m.cursor == 4 && !m.changed && !m.fps_changed && !m.crt_changed);
+    menu_key(&m, MK_DOWN);
+    CHECK(m.cursor == 5 && !m.changed && !m.fps_changed && !m.crt_changed);
     for (i = 1; i <= 3; i++) {                              /* the three shaders in turn */
         menu_key(&m, MK_RIGHT);
         CHECK(m.crt == i && m.crt_changed && !m.changed && !m.fps_changed);
         menu_lines(&m, l);
-        CHECK(strstr(l[6].text, menu_crt_names[i]) != NULL && l[6].selected);
+        CHECK(strstr(l[7].text, menu_crt_names[i]) != NULL && l[7].selected);
         m.crt_changed = 0;
     }
     menu_key(&m, MK_RIGHT);                                 /* round to off */
@@ -264,10 +273,10 @@ static void test_crt(void)
     CHECK(m.crt == 0);
     m.crt_unavailable = 1;                                  /* the front end could not start them */
     menu_lines(&m, l);
-    CHECK(strstr(l[6].text, "NOT AVAILABLE") != NULL);
+    CHECK(strstr(l[7].text, "NOT AVAILABLE") != NULL);
     m.crt = 2;
     menu_lines(&m, l);
-    CHECK(strstr(l[6].text, "NOT AVAILABLE") == NULL);
+    CHECK(strstr(l[7].text, "NOT AVAILABLE") == NULL);
 }
 
 static void test_nearest_resolution(void)
@@ -705,7 +714,7 @@ static void test_text(void)
         items += l[i].item;
         sel += l[i].selected;
     }
-    CHECK(items == 7 && sel == 1);
+    CHECK(items == 8 && sel == 1);
     CHECK(strstr(l[2].text, "FRAME RATE") != NULL && strstr(l[3].text, "FRAME COUNTER") != NULL);
     CHECK(strstr(l[4].text, "BORDERLESS FULLSCREEN") != NULL);
     CHECK(strstr(l[5].text, "1920 X 1080 (16:9)") != NULL);
@@ -752,7 +761,7 @@ static void test_fit(void)
     for (i = 0; i < menu_resolution_count; i++) {
         cw = menu_resolutions[i].w;
         ch = menu_resolutions[i].h;
-        display_fit(cw, ch, cw, ch, &r);
+        display_fit(cw, ch, cw, ch, 1, &r);
         CHECK((r.w >= MENU_PICTURE_W && r.h >= MENU_PICTURE_H) || cw < MENU_PICTURE_W);
         CHECK((long)r.w * 240 == (long)r.h * 384 || r.integer == 0);   /* a whole-number scale is exactly 1.6 : 1 */
         CHECK(r.w <= cw && r.h <= ch && r.x >= 0 && r.y >= 0 && r.x + r.w <= cw && r.y + r.h <= ch);
@@ -760,30 +769,42 @@ static void test_fit(void)
         CHECK(r.w - (long)r.h * 384 / 240 <= 1 && r.w - (long)r.h * 384 / 240 >= -1);   /* the proportions are the picture's, to a pixel */
         CHECK(r.w == cw || r.h == ch || r.integer);                    /* it touches the area on one axis, unless a whole-number scale is used */
     }
-    display_fit(1280, 720, 1280, 720, &r);                              /* 3 x exactly */
+    for (i = 0; i < menu_resolution_count; i++) {                      /* Fill: it always touches the area, and Sharp is never the larger */
+        DisplayRect q;
+        cw = menu_resolutions[i].w;
+        ch = menu_resolutions[i].h;
+        display_fit(cw, ch, cw, ch, 0, &r);
+        display_fit(cw, ch, cw, ch, 1, &q);
+        CHECK((r.w == cw || r.h == ch) && r.w <= cw && r.h <= ch && q.w <= r.w && q.h <= r.h);
+    }
+    display_fit(1280, 720, 1280, 720, 1, &r);                              /* 3 x exactly */
     CHECK(r.integer && r.scale_num == 3 && r.w == 1152 && r.h == 720 && r.x == 64 && r.y == 0);
-    display_fit(1920, 1080, 1920, 1080, &r);                            /* 4 x: 89 % of what fits */
+    display_fit(1920, 1080, 1920, 1080, 1, &r);                            /* 4 x: 89 % of what fits */
     CHECK(r.integer && r.scale_num == 4 && r.w == 1536 && r.h == 960 && r.x == 192 && r.y == 60);
-    display_fit(2560, 1440, 2560, 1440, &r);
+    display_fit(2560, 1440, 2560, 1440, 1, &r);
     CHECK(r.integer && r.scale_num == 6 && r.w == 2304 && r.h == 1440);
-    display_fit(3840, 2160, 3840, 2160, &r);
+    display_fit(3840, 2160, 3840, 2160, 1, &r);
     CHECK(r.integer && r.scale_num == 9 && r.w == 3456 && r.h == 2160);
-    display_fit(1600, 900, 1600, 900, &r);                              /* 3 x would leave 20 %: scaled to fit */
+    display_fit(1600, 900, 1600, 900, 1, &r);                              /* Sharp: 3 x */
+    CHECK(r.integer && r.w == 1152 && r.h == 720 && r.x == 224 && r.y == 90);
+    display_fit(1600, 900, 1600, 900, 0, &r);                            /* Fill */
     CHECK(!r.integer && r.w == 1440 && r.h == 900 && r.x == 80 && r.y == 0);
-    display_fit(3440, 1440, 3440, 1440, &r);                            /* ultrawide: pillarboxed, 6 x */
+    display_fit(3440, 1440, 3440, 1440, 1, &r);                            /* ultrawide: pillarboxed, 6 x */
     CHECK(r.integer && r.scale_num == 6 && r.w == 2304 && r.h == 1440 && r.x == 568 && r.y == 0);
-    display_fit(5120, 2160, 5120, 2160, &r);
+    display_fit(5120, 2160, 5120, 2160, 1, &r);
     CHECK(r.integer && r.scale_num == 9 && r.h == 2160 && r.x == (5120 - r.w) / 2);
-    display_fit(640, 480, 640, 480, &r);                                /* 1 x would be 60 %: 640 x 400 */
+    display_fit(640, 480, 640, 480, 1, &r);                                /* Sharp: 1 x */
+    CHECK(r.integer && r.w == 384 && r.h == 240 && r.y == 120);
+    display_fit(640, 480, 640, 480, 0, &r);                              /* Fill */
     CHECK(!r.integer && r.w == 640 && r.h == 400 && r.y == 40);
-    display_fit(320, 200, 320, 200, &r);                                /* smaller than the picture: scaled down, still 1.6 : 1 */
+    display_fit(320, 200, 320, 200, 1, &r);                                /* smaller than the picture: scaled down, still 1.6 : 1 */
     CHECK(!r.integer && r.w == 320 && r.h == 200);
-    display_fit(3840, 2160, 1280, 720, &r);                             /* an area smaller than the screen (borderless): centred in it */
+    display_fit(3840, 2160, 1280, 720, 1, &r);                             /* an area smaller than the screen (borderless): centred in it */
     CHECK(r.integer && r.w == 1152 && r.h == 720 && r.x == (3840 - 1280) / 2 + 64 && r.y == (2160 - 720) / 2);
-    display_fit(1920, 1080, 3840, 2160, &r);                            /* an area larger than the screen is clamped to it */
+    display_fit(1920, 1080, 3840, 2160, 1, &r);                            /* an area larger than the screen is clamped to it */
     CHECK(r.w == 1536 && r.h == 960);
-    display_fit(1000, 1000, 1000, 1000, &r);                            /* a square area: the picture is wider than tall and not stretched */
-    CHECK(r.w == 1000 && r.h == 625 && r.y == 187);
+    display_fit(1000, 1000, 1000, 1000, 1, &r);                            /* a square area: the picture is wider than tall and not stretched */
+    CHECK(r.w == 768 && r.h == 480 && r.y == 260);
 }
 
 /* New Game: the second row of the main menu; it asks first (NO), YES sets new_game for the front end and closes the menu */
@@ -847,7 +868,9 @@ static void test_pointer(void)
         CHECK(menu_pointer_click(&m, 1, 1) && m.frame_counter != fc && m.cursor == 1);   /* the frame counter is the second row */
         CHECK(menu_pointer_click(&m, 1, 0) && m.frame_counter == fc);
     }
-    CHECK(menu_pointer_click(&m, 6, 0) && m.screen == MENU_MAIN && m.cursor == 2);          /* Back */
+    CHECK(menu_pointer_click(&m, 4, 0) && !m.sharp && m.cursor == 4);                       /* Scaling */
+    CHECK(menu_pointer_click(&m, 4, 1) && m.sharp);
+    CHECK(menu_pointer_click(&m, 7, 0) && m.screen == MENU_MAIN && m.cursor == 2);          /* Back */
     CHECK(menu_pointer_click(&m, 3, 0) && m.screen == MENU_SOUND);
     {
         int vol = m.sound_volume;

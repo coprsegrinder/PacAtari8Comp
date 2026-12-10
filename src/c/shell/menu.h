@@ -7,7 +7,7 @@
  *   - the graphics options are five settings: whether leaving the window pauses (pause_away), the CRT shader (off, or one of three: docs/70), and the display mode (windowed / borderless fullscreen), the resolution (the size of the area the picture may use) and the FPS (how many pictures a second are
  *     shown: the game's own 59.92 ("native"), a number from 30 to 180, or as many as there are).  There is no "default" choice: the front end finds the monitor's size and refresh rate and starts with the
  *     entry of each list that is exactly them or the nearest (menu_res_nearest, menu_fps_nearest);
- *   - display_fit() is the layout: the 384 x 240 picture (1.6 : 1) at the largest whole-number scale when that uses the area well, otherwise as large as the area allows, never stretched, centred, nearest
+ *   - display_fit() is the layout: the 384 x 240 picture (1.6 : 1) at the largest whole-number scale (Sharp, the default) or as large as the area allows (Fill), never stretched, centred, nearest
  *     pixel (the caller draws it that way), black elsewhere. */
 #ifndef PM_SHELL_MENU_H
 #define PM_SHELL_MENU_H
@@ -16,7 +16,6 @@
 
 #define MENU_PICTURE_W 384
 #define MENU_PICTURE_H 240
-#define MENU_FILL_PERCENT 85     /* a whole-number scale is used when its picture is at least this share of the largest picture that fits; below it the picture is scaled to fit */
 #define MENU_DEFAULT_RES 5       /* 1280 x 720: the window of the picture at 3 x (1152 x 720), the size the front end always started with */
 #define MENU_FPS_NATIVE 0        /* the FPS choices: the game's own rate, 59.92 (no in-between pictures), */
 #define MENU_FPS_UNCAPPED (-2)   /* as many as there are, */
@@ -83,6 +82,7 @@ typedef struct Menu {
     char note[MENU_LINE_CHARS];               /* a line the Change keys page shows (a refused key, the keys reset) */
     char stats_text[16][MENU_LINE_CHARS];   /* the Statistics page (G9): the rows (label and value), made by menu_set_stats */
     int stats_n;
+    int sharp;                   /* Scaling: 1 Sharp (whole-number sizes, the default), 0 Fill (as large as fits) (P3) */
     int frame_counter;           /* P11: 1 shows a readout of the pictures shown each second, top left (off by default) */
     int pause_away;              /* 1 (the default): leaving the window (another program comes to the front) opens the menu */
     int device;                  /* ControlDevice (controls.h) the Controls page shows: set by the front end to the keyboard or the pad the player used last */
@@ -138,6 +138,6 @@ int menu_res_nearest(int w, int h);                /* the index in menu_resoluti
 int menu_fps_nearest(int hz);                      /* the index in menu_fps_values */
 
 /* the picture in a client area of cw x ch when the picture may use the centred area aw x ah of it (aw, ah are clamped to the client) */
-void display_fit(int cw, int ch, int aw, int ah, DisplayRect *r);
+void display_fit(int cw, int ch, int aw, int ah, int sharp, DisplayRect *r);
 
 #endif

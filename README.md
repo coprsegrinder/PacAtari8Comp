@@ -57,7 +57,7 @@ The **pause menu** (the game is paused while it is open): **Graphics Options** (
 The game itself - its rules, speed, sounds, ghosts, levels - is the original's, frame for frame. Everything below is added **around** it, and none of it changes the game's own state (its digests are the same with or without any of it).
 
 **Picture**
-- Windowed or **borderless fullscreen**, 20 resolutions in 4:3, 16:9, 16:10 and 21:9; the picture is always 1.6:1, centred, and uses a whole-number scale when that fits well.
+- Windowed or **borderless fullscreen**, 20 resolutions in 4:3, 16:9, 16:10 and 21:9; the picture is always 1.6:1 and centred. **Scaling**: Sharp (the default; whole-number sizes) or Fill (as large as fits).
 - **Frame rate from native (59.92) up to uncapped**, or 75 to 180 a second paced to the monitor's refresh: the pictures between two game frames show the places where the two differ as a mixture of both, so objects glide while the game itself still runs at its own speed.
 - **Three CRT shaders** (crt-guest-advanced-ntsc, zfast-crt-composite, crt-aperture), run on OpenGL 4.5 and chosen live in the menu, or none.
 

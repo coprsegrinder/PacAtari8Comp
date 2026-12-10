@@ -605,7 +605,7 @@ static void layout(int cw, int ch, DisplayRect *r)
     if (fullscreen) {
         menu_size(&menu, &aw, &ah);
     }
-    display_fit(cw, ch, aw, ah, r);
+    display_fit(cw, ch, aw, ah, menu.sharp, r);
 }
 
 /* ---------------------------------------------------------------- the FPS option: in-between pictures (docs/69) */
