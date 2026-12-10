@@ -2109,6 +2109,28 @@ static void draw_achievements(void)
     put_text(bx + (bw - 28 * 8) / 2, by + bh - 14, "LEFT/RIGHT: PAGE   ESC: BACK", 110, 110, 110);
 }
 
+/* the statistics page: the same box as the achievements page, one line for each total, BACK at the bottom */
+static void draw_stats(void)
+{
+    const int bw = 344, bh = 196;
+    int bx = (RENDER_W - bw) / 2, by = (RENDER_H - bh) / 2, r;
+
+    menu_set_stats(&menu, &ach, 0);
+    dim_picture();
+    draw_panel(bx, by, bw, bh);
+    put_text(bx + 12, by + 8, "STATISTICS", 255, 210, 60);
+    if (ach_on == 0) {
+        put_text(bx + bw - 12 - 15 * 8, by + 8, "NOT BEING SAVED", 150, 150, 150);
+    }
+    for (r = 0; r < menu.stats_n; r++) {
+        put_text(bx + (bw - (int)strlen(menu.stats_text[r]) * 8) / 2, by + 23 + 11 * r, menu.stats_text[r], 230, 230, 230);
+    }
+    hit_add(bx, by + 168, bw, 12, 0);
+    put_text(bx + 8, by + 170, ">", 255, 210, 60);
+    put_text(bx + 36, by + 170, "BACK", 255, 255, 255);
+    put_text(bx + (bw - 9 * 8) / 2, by + bh - 12, "ESC: BACK", 110, 110, 110);
+}
+
 static void draw_menu(void)
 {
     MenuLine l[MENU_MAX_LINES];
@@ -2124,7 +2146,8 @@ static void draw_menu(void)
         return;
     }
     if (menu.screen == MENU_STATS) {
-        menu_set_stats(&menu, &ach, ach_on == 0);
+        draw_stats();
+        return;
     }
     n = menu_lines(&menu, l);
     if (n == 0) {
