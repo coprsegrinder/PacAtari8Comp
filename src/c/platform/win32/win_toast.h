@@ -2,7 +2,7 @@
  * and before the picture goes to the screen, by every way the program shows the picture: the plain one, the in-between pictures of the FPS option, the CRT shaders.  (Two earlier versions were windows of their own over
  * the game window: they were put on the desktop - a screen capture showed them - but the owner never saw them: a full screen picture of this kind can reach the display without the desktop compositor, which is
  * where such a window is drawn.  What is in the picture is on the display whatever the display does with the window.)
- * The style: the game's own 8 x 8 font, a dark box with a gold rim and a gold cup, "ACHIEVEMENT UNLOCKED", the name and the description, at the top left of the picture, faded in and out, 4.5 s each, queued. */
+ * The style: the game's own 8 x 8 font, a dark box with a gold rim and a gold cup, "ACHIEVEMENT UNLOCKED", the name and the description, at the top left of the picture, faded in and out, 3 s each, queued. */
 #ifndef PM_WIN_TOAST_H
 #define PM_WIN_TOAST_H
 

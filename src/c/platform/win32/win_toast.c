@@ -6,7 +6,7 @@
 #include "win_toast.h"
 
 #define QUEUE 8
-#define SHOW_MS 4500u
+#define SHOW_MS 3000u
 #define FADE_IN_MS 150u
 #define FADE_OUT_MS 600u
 #define BASE_ALPHA 240u
