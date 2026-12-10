@@ -23,7 +23,7 @@ const int menu_crt_count = (int)(sizeof menu_crt_names / sizeof menu_crt_names[0
 
 #define MAIN_ITEMS 8        /* Resume Game, New Game, Graphics Options, Sound, Controls, Achievements, Restore Defaults, Quit Game */
 #define SOUND_ITEMS 4       /* Master Volume, Mute, Output Filter, Back */
-#define GRAPHICS_ITEMS 6    /* Display Mode, Resolution, Frame Rate, CRT Filter, Pause When Left, Back */
+#define GRAPHICS_ITEMS 7    /* Frame Rate, Frame Counter, Display Mode, Resolution, CRT Filter, Pause When Left, Back */
 
 void menu_init(Menu *m, int fullscreen, int res, int custom_w, int custom_h)
 {
@@ -139,6 +139,7 @@ void menu_restore_defaults(Menu *m)
     m->sound_mute = 0;
     m->sound_filter = 1;
     m->pause_away = 1;
+    m->frame_counter = 0;
     if (m->fullscreen != fullscreen || m->res != res) {
         m->changed = 1;
     }
@@ -461,14 +462,16 @@ void menu_key(Menu *m, MenuKey k)
     case MK_RIGHT:
     case MK_SELECT:
         if (m->cursor == 0) {
-            toggle_mode(m);
-        } else if (m->cursor == 1) {
-            step_resolution(m, k == MK_LEFT ? -1 : 1);
-        } else if (m->cursor == 2) {
             step_fps(m, k == MK_LEFT ? -1 : 1);
+        } else if (m->cursor == 1) {
+            m->frame_counter = !m->frame_counter;
+        } else if (m->cursor == 2) {
+            toggle_mode(m);
         } else if (m->cursor == 3) {
-            step_crt(m, k == MK_LEFT ? -1 : 1);
+            step_resolution(m, k == MK_LEFT ? -1 : 1);
         } else if (m->cursor == 4) {
+            step_crt(m, k == MK_LEFT ? -1 : 1);
+        } else if (m->cursor == 5) {
             m->pause_away = !m->pause_away;
         } else if (k == MK_SELECT) {                      /* the Back row */
             m->screen = MENU_MAIN;
@@ -555,7 +558,7 @@ int menu_pointer_click(Menu *m, int item, int right_half)
     if (m->screen == MENU_KEYS && item < KA_COUNT) {
         m->key_slot = right_half ? 1 : 0;
     }
-    holds_value = (m->screen == MENU_GRAPHICS && item <= 4) || (m->screen == MENU_SOUND && item <= 2) ||
+    holds_value = (m->screen == MENU_GRAPHICS && item <= 5) || (m->screen == MENU_SOUND && item <= 2) ||
                   (m->screen == MENU_CONTROLS && (item == 0 || item == 2 || item == 3));
     menu_key(m, holds_value ? (right_half ? MK_RIGHT : MK_LEFT) : MK_SELECT);
     return 1;
@@ -676,10 +679,6 @@ int menu_lines(const Menu *m, MenuLine out[MENU_MAX_LINES])
         menu_size(m, &w, &h);
         put_line(&out[n++], "GRAPHICS OPTIONS", 1, 0, 0);
         put_line(&out[n++], "", 0, 0, 0);
-        snprintf(buf, sizeof buf, "DISPLAY MODE: < %s >", m->fullscreen ? "BORDERLESS FULLSCREEN" : "WINDOWED");
-        put_line(&out[n++], buf, 0, 1, m->cursor == 0);
-        snprintf(buf, sizeof buf, "RESOLUTION: < %d X %d (%s) >", w, h, m->res >= 0 ? menu_resolutions[m->res].aspect : "WINDOW");
-        put_line(&out[n++], buf, 0, 1, m->cursor == 1);
         {
             int v = menu_fps_values[m->fps];
             if (v == MENU_FPS_NATIVE) {
@@ -689,13 +688,19 @@ int menu_lines(const Menu *m, MenuLine out[MENU_MAX_LINES])
             } else {
                 snprintf(buf, sizeof buf, "FRAME RATE: < %d >", v);
             }
-            put_line(&out[n++], buf, 0, 1, m->cursor == 2);
+            put_line(&out[n++], buf, 0, 1, m->cursor == 0);
         }
-        snprintf(buf, sizeof buf, "CRT FILTER: < %s >%s", menu_crt_names[m->crt], m->crt_unavailable && m->crt == 0 ? " (NOT AVAILABLE)" : "");
+        snprintf(buf, sizeof buf, "FRAME COUNTER: < %s >", m->frame_counter ? "ON" : "OFF");
+        put_line(&out[n++], buf, 0, 1, m->cursor == 1);
+        snprintf(buf, sizeof buf, "DISPLAY MODE: < %s >", m->fullscreen ? "BORDERLESS FULLSCREEN" : "WINDOWED");
+        put_line(&out[n++], buf, 0, 1, m->cursor == 2);
+        snprintf(buf, sizeof buf, "RESOLUTION: < %d X %d (%s) >", w, h, m->res >= 0 ? menu_resolutions[m->res].aspect : "WINDOW");
         put_line(&out[n++], buf, 0, 1, m->cursor == 3);
-        snprintf(buf, sizeof buf, "PAUSE WHEN LEFT: < %s >", m->pause_away ? "ON" : "OFF");
+        snprintf(buf, sizeof buf, "CRT FILTER: < %s >%s", menu_crt_names[m->crt], m->crt_unavailable && m->crt == 0 ? " (NOT AVAILABLE)" : "");
         put_line(&out[n++], buf, 0, 1, m->cursor == 4);
-        put_line(&out[n++], "BACK", 0, 1, m->cursor == 5);
+        snprintf(buf, sizeof buf, "PAUSE WHEN LEFT: < %s >", m->pause_away ? "ON" : "OFF");
+        put_line(&out[n++], buf, 0, 1, m->cursor == 5);
+        put_line(&out[n++], "BACK", 0, 1, m->cursor == 6);
         put_line(&out[n++], "", 0, 0, 0);
         put_line(&out[n++], "ESC: BACK", 0, 0, 0);
     }

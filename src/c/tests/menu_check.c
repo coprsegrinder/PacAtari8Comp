@@ -114,6 +114,8 @@ static void test_navigation(void)
     menu_key(&m, MK_DOWN);
     menu_key(&m, MK_DOWN);
     menu_key(&m, MK_SELECT);
+    menu_key(&m, MK_DOWN);                                 /* the frame rate and the frame counter come first */
+    menu_key(&m, MK_DOWN);
     menu_key(&m, MK_RIGHT);
     CHECK(m.fullscreen == 1 && m.changed == 1);
     m.changed = 0;
@@ -136,8 +138,10 @@ static void test_navigation(void)
     menu_key(&m, MK_DOWN);
     menu_key(&m, MK_SELECT);
     menu_key(&m, MK_DOWN);
+    menu_key(&m, MK_DOWN);
+    menu_key(&m, MK_DOWN);
     menu_lines(&m, l);
-    CHECK(strstr(l[3].text, "1152 X 720") != NULL);
+    CHECK(strstr(l[5].text, "1152 X 720") != NULL);
     menu_key(&m, MK_RIGHT);
     CHECK(m.res == 0);
 }
@@ -172,50 +176,58 @@ static void test_fps(void)
     menu_key(&m, MK_BACK);
     menu_key(&m, MK_DOWN);
     menu_key(&m, MK_DOWN);
-    menu_key(&m, MK_SELECT);                               /* the graphics options */
-    menu_key(&m, MK_DOWN);
-    menu_key(&m, MK_DOWN);
-    CHECK(m.cursor == 2 && !m.fps_changed && !m.changed);
+    menu_key(&m, MK_SELECT);                               /* the graphics options: the frame rate is the first row */
+    CHECK(m.cursor == 0 && !m.fps_changed && !m.changed);
     n = menu_lines(&m, l);
-    CHECK(n == 10 && l[4].item && l[4].selected && strstr(l[4].text, "FRAME RATE: < 180 >") != NULL && l[5].item && !l[5].selected && strstr(l[5].text, "CRT FILTER: < OFF >") != NULL);
+    CHECK(n == 11 && l[2].item && l[2].selected && strstr(l[2].text, "FRAME RATE: < 180 >") != NULL && l[3].item && !l[3].selected && strstr(l[3].text, "FRAME COUNTER: < OFF >") != NULL);
+    CHECK(strstr(l[6].text, "CRT FILTER: < OFF >") != NULL);
     start = m.fps;
     menu_key(&m, MK_RIGHT);
     CHECK(m.fps == start + 1 && m.fps_changed && !m.changed && menu_fps(&m) == MENU_FPS_UNCAPPED);
     menu_lines(&m, l);
-    CHECK(strstr(l[4].text, "UNCAPPED") != NULL);
+    CHECK(strstr(l[2].text, "UNCAPPED") != NULL);
     m.fps_changed = 0;
     menu_key(&m, MK_RIGHT);                                /* round to native */
     CHECK(m.fps == 0 && menu_fps(&m) == MENU_FPS_NATIVE);
     menu_lines(&m, l);
-    CHECK(strstr(l[4].text, "NATIVE (59.92)") != NULL);
+    CHECK(strstr(l[2].text, "NATIVE (59.92)") != NULL);
     menu_key(&m, MK_RIGHT);
     CHECK(m.fps == 1 && menu_fps(&m) == 75);
     menu_lines(&m, l);
-    CHECK(strstr(l[4].text, "FRAME RATE: < 75 >") != NULL);
+    CHECK(strstr(l[2].text, "FRAME RATE: < 75 >") != NULL);
     menu_key(&m, MK_LEFT);                                 /* and back */
     CHECK(menu_fps(&m) == MENU_FPS_NATIVE);
     menu_key(&m, MK_SELECT);
     CHECK(m.fps == 1);
     m.fps_changed = 0;
-    menu_key(&m, MK_UP);                                   /* the other items are still there and do not touch the FPS */
-    menu_key(&m, MK_RIGHT);
-    CHECK(m.res != 5 && m.changed && !m.fps_changed && m.fps == 1);
-    menu_key(&m, MK_UP);
-    menu_key(&m, MK_RIGHT);
-    CHECK(m.fullscreen == 1 && m.fps == 1);
-    menu_key(&m, MK_UP);                                   /* wrap: up from the display mode is the last row, Back */
-    CHECK(m.cursor == 5);
+    menu_key(&m, MK_UP);                                   /* wrap: up from the frame rate is the last row, Back */
+    CHECK(m.cursor == 6);
     menu_key(&m, MK_UP);                                   /* then Pause When Left */
-    CHECK(m.cursor == 4 && m.pause_away == 1);
+    CHECK(m.cursor == 5 && m.pause_away == 1);
     m.changed = 0;
     menu_key(&m, MK_SELECT);
     CHECK(m.pause_away == 0 && !m.changed && !m.fps_changed && !m.crt_changed);
     menu_key(&m, MK_LEFT);
     CHECK(m.pause_away == 1);
     menu_key(&m, MK_UP);                                   /* the CRT shader */
-    CHECK(m.cursor == 3);
+    CHECK(m.cursor == 4);
+    menu_key(&m, MK_UP);                                   /* the other items are still there and do not touch the FPS */
+    menu_key(&m, MK_RIGHT);
+    CHECK(m.res != 5 && m.changed && !m.fps_changed && m.fps == 1);
     menu_key(&m, MK_UP);
-    CHECK(m.cursor == 2);
+    menu_key(&m, MK_RIGHT);
+    CHECK(m.fullscreen == 1 && m.fps == 1);
+    menu_key(&m, MK_UP);                                   /* the frame counter: off by default, a switch that is kept in the settings file */
+    CHECK(m.cursor == 1 && m.frame_counter == 0);
+    m.changed = 0;
+    menu_key(&m, MK_SELECT);
+    CHECK(m.frame_counter == 1 && !m.changed && !m.fps_changed);
+    menu_key(&m, MK_LEFT);
+    CHECK(m.frame_counter == 0);
+    menu_key(&m, MK_RIGHT);
+    CHECK(m.frame_counter == 1);
+    menu_key(&m, MK_UP);
+    CHECK(m.cursor == 0);
 }
 
 static void test_crt(void)
@@ -235,12 +247,13 @@ static void test_crt(void)
     menu_key(&m, MK_DOWN);
     menu_key(&m, MK_DOWN);
     menu_key(&m, MK_DOWN);
-    CHECK(m.cursor == 3 && !m.changed && !m.fps_changed && !m.crt_changed);
+    menu_key(&m, MK_DOWN);
+    CHECK(m.cursor == 4 && !m.changed && !m.fps_changed && !m.crt_changed);
     for (i = 1; i <= 3; i++) {                              /* the three shaders in turn */
         menu_key(&m, MK_RIGHT);
         CHECK(m.crt == i && m.crt_changed && !m.changed && !m.fps_changed);
         menu_lines(&m, l);
-        CHECK(strstr(l[5].text, menu_crt_names[i]) != NULL && l[5].selected);
+        CHECK(strstr(l[6].text, menu_crt_names[i]) != NULL && l[6].selected);
         m.crt_changed = 0;
     }
     menu_key(&m, MK_RIGHT);                                 /* round to off */
@@ -251,10 +264,10 @@ static void test_crt(void)
     CHECK(m.crt == 0);
     m.crt_unavailable = 1;                                  /* the front end could not start them */
     menu_lines(&m, l);
-    CHECK(strstr(l[5].text, "NOT AVAILABLE") != NULL);
+    CHECK(strstr(l[6].text, "NOT AVAILABLE") != NULL);
     m.crt = 2;
     menu_lines(&m, l);
-    CHECK(strstr(l[5].text, "NOT AVAILABLE") == NULL);
+    CHECK(strstr(l[6].text, "NOT AVAILABLE") == NULL);
 }
 
 static void test_nearest_resolution(void)
@@ -650,12 +663,15 @@ static void test_text(void)
         items += l[i].item;
         sel += l[i].selected;
     }
-    CHECK(items == 6 && sel == 1);
-    CHECK(strstr(l[2].text, "BORDERLESS FULLSCREEN") != NULL);
-    CHECK(strstr(l[3].text, "1920 X 1080 (16:9)") != NULL);
+    CHECK(items == 7 && sel == 1);
+    CHECK(strstr(l[2].text, "FRAME RATE") != NULL && strstr(l[3].text, "FRAME COUNTER") != NULL);
+    CHECK(strstr(l[4].text, "BORDERLESS FULLSCREEN") != NULL);
+    CHECK(strstr(l[5].text, "1920 X 1080 (16:9)") != NULL);
+    menu_key(&m, MK_DOWN);
+    menu_key(&m, MK_DOWN);
     menu_key(&m, MK_LEFT);
     menu_lines(&m, l);
-    CHECK(strstr(l[2].text, "WINDOWED") != NULL);
+    CHECK(strstr(l[4].text, "WINDOWED") != NULL);
 }
 
 static void test_list(void)
@@ -773,18 +789,23 @@ static void test_pointer(void)
     /* a value row: the left half is Left, the right half Right (the display mode flips either way, the resolution steps) */
     {
         int fs = m.fullscreen;
-        CHECK(menu_pointer_click(&m, 0, 1) && m.fullscreen != fs && m.changed);
+        CHECK(menu_pointer_click(&m, 2, 1) && m.fullscreen != fs && m.changed);
         m.changed = 0;
-        CHECK(menu_pointer_click(&m, 0, 0) && m.fullscreen == fs);
+        CHECK(menu_pointer_click(&m, 2, 0) && m.fullscreen == fs);
         m.changed = 0;
         m.fullscreen = 0;
     }
     {
         int res = m.res;
-        CHECK(menu_pointer_click(&m, 1, 1) && m.res != res && m.cursor == 1);
-        CHECK(menu_pointer_click(&m, 1, 0) && m.res == res);
+        CHECK(menu_pointer_click(&m, 3, 1) && m.res != res && m.cursor == 3);
+        CHECK(menu_pointer_click(&m, 3, 0) && m.res == res);
     }
-    CHECK(menu_pointer_click(&m, 5, 0) && m.screen == MENU_MAIN && m.cursor == 2);          /* Back */
+    {
+        int fc = m.frame_counter;
+        CHECK(menu_pointer_click(&m, 1, 1) && m.frame_counter != fc && m.cursor == 1);   /* the frame counter is the second row */
+        CHECK(menu_pointer_click(&m, 1, 0) && m.frame_counter == fc);
+    }
+    CHECK(menu_pointer_click(&m, 6, 0) && m.screen == MENU_MAIN && m.cursor == 2);          /* Back */
     CHECK(menu_pointer_click(&m, 3, 0) && m.screen == MENU_SOUND);
     {
         int vol = m.sound_volume;

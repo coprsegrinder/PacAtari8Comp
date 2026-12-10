@@ -712,7 +712,8 @@ static void present_interp(const InterpDirty *d)
     if (pr.w != iout.ow || pr.h != iout.oh) {                 /* the window changed size since the picture was made: the next picture is made at the new size */
         return;
     }
-    if (wtoast_active() || toast_prev) {                       /* an achievement toast: drawn into a copy of the picture, the whole picture shown (and once more after it has gone) */
+    wcounter_picture();                                        /* P11: one more picture on the display */
+    if (wtoast_active() || toast_prev || wcounter_active()) {  /* an achievement toast (or the frame counter): drawn into a copy of the picture, the whole picture shown (and once more after it has gone) */
         size_t n = (size_t)iout.ow * (size_t)iout.oh;
         if (toast_work_n < n) {
             free(toast_work);
@@ -722,6 +723,7 @@ static void present_interp(const InterpDirty *d)
         if (toast_work != NULL) {
             memcpy(toast_work, iout.work, n * sizeof(uint32_t));
             toast_prev = wtoast_overlay((uint8_t *)toast_work, iout.ow, iout.oh) > 0;
+            (void)wcounter_overlay((uint8_t *)toast_work, iout.ow, iout.oh);
             src = toast_work;
             d = NULL;
         }
@@ -800,6 +802,8 @@ static void crt_render_last(void)
     DisplayRect pr;
     char err[300];
     uint64_t t_start_ns = pm_time_ns(), t_mid;
+
+    wcounter_picture();
 
     if (!crt_active || crt_chain == NULL || !crt_have_last || hwnd == NULL) {
         return;
@@ -965,9 +969,11 @@ static void present(void)
     }
     if (plain_gl) {
         crt_want_interval = 0;
+        wcounter_picture();
         (void)plain_present((const uint32_t *)bgra, RENDER_W, RENDER_H, NULL);
         return;
     }
+    wcounter_picture();
     dc = GetDC(hwnd);
     GetClientRect(hwnd, &rc);
     layout(rc.right, rc.bottom, &pr);
@@ -1501,6 +1507,7 @@ static void toast_keep(uint8_t **dst, int *w, int *h)
 static void toast_tick_now(void)
 {
     wtoast_tick();
+    wcounter_set(menu.frame_counter);
     if (opt.achtest && crt_active) {
         ULONGLONG now = GetTickCount64();
         if (toast_state == 0 && wtoast_active() && wtoast_age_ms() > 700) {
@@ -1854,8 +1861,9 @@ static int interp_step(uint64_t t_start_ns)
     tick_count++;
     if (crt_active) {
         if (changed || target != MENU_FPS_UNCAPPED) {
-            if (changed || !crt_have_last || wtoast_active() || toast_was_drawn) {
+            if (changed || !crt_have_last || wtoast_active() || toast_was_drawn || wcounter_active()) {
                 interp_box_x(iout.work, RENDER_W * CRT_SUB, RENDER_H, CRT_SUB, crt_last);
+                (void)wcounter_overlay((uint8_t *)crt_last, RENDER_W, RENDER_H);
                 toast_was_drawn = wtoast_overlay((uint8_t *)crt_last, RENDER_W, RENDER_H) > 0;        /* the toast goes into the picture the shader gets (and is gone from it when it has ended) */
             }
             crt_have_last = 1;
@@ -1887,6 +1895,7 @@ static void make_bgra(void)
         bgra[4 * i + 3] = 0;
     }
     (void)wtoast_overlay(bgra, RENDER_W, RENDER_H);                   /* an achievement toast, in the picture itself */
+    (void)wcounter_overlay(bgra, RENDER_W, RENDER_H);
     if (crt_active) {                                                  /* the CRT shader takes this picture (the menu is drawn over it first, so it goes through the shader too) */
         memcpy(crt_last, bgra, sizeof crt_last);
         crt_have_last = 1;
@@ -2160,6 +2169,7 @@ static void show_frame(void)
         draw_menu();
     }
     (void)wtoast_overlay(bgra, RENDER_W, RENDER_H);
+    (void)wcounter_overlay(bgra, RENDER_W, RENDER_H);
     if (crt_active) {
         memcpy(crt_last, bgra, sizeof crt_last);
         crt_have_last = 1;
@@ -2322,7 +2332,7 @@ static void mt_build(void)
         mt_add(OP_CHECK, CK_CRT_SET, 2);
         mt_add(OP_WAIT, 1500, 0);
         mt_key(VK_ESCAPE); mt_key(VK_DOWN); mt_key(VK_DOWN); mt_key(VK_RETURN);   /* (New Game is the second row, Graphics Options the third) */
-        mt_key(VK_DOWN); mt_key(VK_DOWN); mt_key(VK_DOWN);
+        mt_key(VK_DOWN); mt_key(VK_DOWN); mt_key(VK_DOWN); mt_key(VK_DOWN);   /* (Frame Rate, Frame Counter, Display Mode, Resolution, then CRT Filter) */
         mt_add(OP_WAIT, 600, 0);
         mt_add(OP_CHECK, CK_DUMP, 2);
         mt_key(VK_RIGHT); mt_add(OP_WAIT, 600, 0); mt_add(OP_CHECK, CK_DUMP, 3);
@@ -2441,6 +2451,9 @@ static void mt_build(void)
     mt_add(OP_CHECK, CK_MODE, 0);
     mt_add(OP_WAIT, 200, 0);
     mt_add(OP_CHECK, CK_PICTURE, 0);                   /* the window as it starts */
+    mt_key(VK_DOWN);                                   /* past Frame Rate and Frame Counter, to Display Mode */
+    mt_key(VK_DOWN);
+    mt_add(OP_CHECK, CK_CURSOR, 2);
     for (pass = 0; pass < 2; pass++) {
         if (pass == 1) {
             mt_key(VK_RIGHT);                          /* Display Mode: Borderless Fullscreen, at once */
@@ -2469,9 +2482,9 @@ static void mt_build(void)
     mt_add(OP_CHECK, CK_MODE, 0);
     mt_add(OP_CHECK, CK_PICTURE, 0);
     mt_add(OP_CHECK, CK_FROZEN, 0);                    /* all of that with the game frozen */
-    mt_key(VK_DOWN);                                   /* the FPS: every choice in turn, each measured for two seconds in the running game */
-    mt_key(VK_DOWN);
-    mt_add(OP_CHECK, CK_CURSOR, 2);
+    mt_key(VK_UP);                                     /* the FPS (the first row): every choice in turn, each measured for two seconds in the running game */
+    mt_key(VK_UP);
+    mt_add(OP_CHECK, CK_CURSOR, 0);
     for (i = 1; i <= menu_fps_count; i++) {
         mt_key(VK_RIGHT);
         mt_add(OP_CHECK, CK_FPS_BEGIN, 0);             /* (the counters are read again after the settling time) */
@@ -2485,16 +2498,14 @@ static void mt_build(void)
         mt_key(VK_DOWN);
         mt_key(VK_DOWN);
         mt_key(VK_RETURN);
-        mt_key(VK_DOWN);
-        mt_key(VK_DOWN);
     }
-    mt_key(VK_UP);
-    mt_key(VK_UP);
     mt_add(OP_CHECK, CK_CURSOR, 0);
+    mt_key(VK_DOWN);
     mt_key(VK_DOWN);                                   /* the CRT shader: each of the three, in the running game, its picture read back from the OpenGL window */
     mt_key(VK_DOWN);
     mt_key(VK_DOWN);
-    mt_add(OP_CHECK, CK_CURSOR, 3);
+    mt_key(VK_DOWN);
+    mt_add(OP_CHECK, CK_CURSOR, 4);
     for (i = 1; i <= 4; i++) {
         mt_key(VK_RIGHT);                              /* 1, 2, 3, then 0 again: off */
         mt_add(OP_WAIT, 4000, 0);                      /* the passes are compiled when it is chosen */
@@ -2511,7 +2522,9 @@ static void mt_build(void)
         mt_key(VK_DOWN);
         mt_key(VK_DOWN);
         mt_key(VK_DOWN);
+        mt_key(VK_DOWN);
     }
+    mt_key(VK_UP);
     mt_key(VK_UP);
     mt_key(VK_UP);
     mt_key(VK_UP);

@@ -217,3 +217,92 @@ unsigned long wtoast_pictures(void)
 void wtoast_shutdown(void)
 {
 }
+
+/* ---------------------------------------------------------------- the frame counter (P11) */
+
+static int counter_on;
+static unsigned counter_n, counter_pps;
+static ULONGLONG counter_t;
+
+void wcounter_set(int on)
+{
+    counter_on = on != 0;
+    if (!counter_on) {
+        counter_t = 0;
+        counter_n = 0;
+        counter_pps = 0;
+    }
+}
+
+int wcounter_active(void)
+{
+    return counter_on;
+}
+
+unsigned wcounter_value(void)
+{
+    return counter_pps;
+}
+
+void wcounter_picture(void)
+{
+    ULONGLONG now, span;
+
+    if (!counter_on) {
+        return;
+    }
+    now = GetTickCount64();
+    if (counter_t == 0) {
+        counter_t = now;
+    }
+    counter_n++;
+    span = now - counter_t;
+    if (span >= 1000u) {
+        counter_pps = (unsigned)(((ULONGLONG)counter_n * 1000u + span / 2u) / span);
+        counter_n = 0;
+        counter_t = now;
+    }
+}
+
+int wcounter_overlay(uint8_t *bgra, int w, int h)
+{
+    char t[40];
+    int len, boxw, boxh = 12, x0, y0, x1, y1, X, Y;
+
+    if (!counter_on || w < 1 || h < 1) {
+        return 0;
+    }
+    snprintf(t, sizeof t, "%u PICTURES A SECOND", counter_pps);
+    len = (int)strlen(t);
+    boxw = 8 * len + 6;
+    x0 = 2 * w / PIC_W;
+    y0 = 2 * h / PIC_H;
+    x1 = (2 + boxw) * w / PIC_W;
+    y1 = (2 + boxh) * h / PIC_H;
+    if (x1 > w) {
+        x1 = w;
+    }
+    if (y1 > h) {
+        y1 = h;
+    }
+    for (Y = y0; Y < y1; Y++) {
+        int py = (int)((long)Y * PIC_H / h) - 2 - 2;                                   /* the row of the text (the box has two rows above it) */
+        uint8_t *d = bgra + 4 * ((size_t)Y * (size_t)w + (size_t)x0);
+
+        for (X = x0; X < x1; X++, d += 4) {
+            int px = (int)((long)X * PIC_W / w) - 2 - 3;
+            int on = 0;
+
+            if (px >= 0 && px < 8 * len && py >= 0 && py < 8 && font_data != NULL) {
+                unsigned c = (unsigned char)t[px / 8];
+
+                if (c >= 0x20u && c <= 0x5Fu) {
+                    on = (font_data[(c - 0x20u) * 8u + (unsigned)py] >> (7 - px % 8)) & 1;
+                }
+            }
+            d[0] = d[1] = d[2] = on ? 255u : 0u;
+            d[3] = 0;
+        }
+    }
+    return (x1 - x0) * (y1 - y0);
+}

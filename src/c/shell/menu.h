@@ -81,6 +81,7 @@ typedef struct Menu {
     int capturing;               /* 1 while the Change keys page waits for a key: the front end hands the next key to menu_capture */
     int keys_changed;            /* set when the keys changed: the front end saves them and clears this */
     char note[MENU_LINE_CHARS];               /* a line the Change keys page shows (a refused key, the keys reset) */
+    int frame_counter;           /* P11: 1 shows a readout of the pictures shown each second, top left (off by default) */
     int pause_away;              /* 1 (the default): leaving the window (another program comes to the front) opens the menu */
     int device;                  /* ControlDevice (controls.h) the Controls page shows: set by the front end to the keyboard or the pad the player used last */
     int help_from;               /* the screen the help was opened from (MENU_CLOSED: the game), where closing it goes back to */

@@ -26,6 +26,13 @@ void wtoast_box(int *x, int *y, int *w, int *h);
 /* counts, for the test: toasts started, and pictures it was drawn into */
 int wtoast_count(void);
 unsigned long wtoast_pictures(void);
+/* P11, the frame counter: "N PICTURES A SECOND" at the top left of the picture, drawn into it like the toast.  wcounter_set turns it on or off, wcounter_picture is called once
+ * for every picture put on the display, wcounter_overlay draws the readout into a BGRA picture of w x h pixels (the 384 x 240 picture scaled to that size) */
+void wcounter_set(int on);
+int wcounter_active(void);
+void wcounter_picture(void);
+int wcounter_overlay(uint8_t *bgra, int w, int h);
+unsigned wcounter_value(void);
 void wtoast_shutdown(void);
 
 #endif
