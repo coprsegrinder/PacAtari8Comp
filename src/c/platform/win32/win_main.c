@@ -2123,6 +2123,9 @@ static void draw_menu(void)
         draw_achievements();
         return;
     }
+    if (menu.screen == MENU_STATS) {
+        menu_set_stats(&menu, &ach, ach_on == 0);
+    }
     n = menu_lines(&menu, l);
     if (n == 0) {
         return;
@@ -2434,7 +2437,7 @@ static void mt_build(void)
     mt_add(OP_WAIT, 100, 0);
     mt_add(OP_CHECK, CK_SNAPSHOT, 0);
     mt_key(VK_UP);
-    mt_add(OP_CHECK, CK_CURSOR, 7);                    /* UP from Resume: Quit Game, the eighth item */
+    mt_add(OP_CHECK, CK_CURSOR, 8);                    /* UP from Resume: Quit Game, the ninth item */
     mt_key(VK_DOWN);
     mt_add(OP_CHECK, CK_CURSOR, 0);
     mt_key(VK_DOWN);
@@ -2615,7 +2618,7 @@ static void mt_build(void)
     mt_add(OP_CHECK, CK_RUNNING, 0);
     mt_key(VK_ESCAPE);                                 /* Quit Game */
     mt_key(VK_UP);
-    mt_add(OP_CHECK, CK_CURSOR, 7);
+    mt_add(OP_CHECK, CK_CURSOR, 8);
     mt_key(VK_RETURN);                                 /* it asks first, on NO */
     mt_add(OP_CHECK, CK_SCREEN, MENU_ASK);
     mt_add(OP_CHECK, CK_CURSOR, 0);
@@ -2883,6 +2886,9 @@ static void mt_check(int id, int arg)
     case CK_DUMP: {                                    /* the item as the player sees it: with the keys, the shader item steps through every choice and its line says which one */
         MenuLine ml[MENU_MAX_LINES];
         int ln, nl2, found = 0;
+        if (menu.screen == MENU_STATS) {
+            menu_set_stats(&menu, &ach, ach_on == 0);
+        }
         nl2 = menu_lines(&menu, ml);
         for (ln = 0; ln < nl2; ln++) {
             if (ml[ln].item && strstr(ml[ln].text, menu_crt_names[arg]) != NULL && strstr(ml[ln].text, "CRT SHADER") != NULL) {

@@ -471,6 +471,40 @@ static void test_game_flow(void)
     }
 }
 
+static void test_stats(void)   /* G9: the statistics are counted and kept */
+{
+    Ach a;
+    int i;
+
+    ach_init(&a);
+    CHECK(a.started == 0 && a.play_frames == 0 && a.pills == 0 && a.deaths == 0 && a.most_lives == 0 && a.longest == 0 && a.best == 0 && a.ghost_by[0] == 0 && a.ghost_by[3] == 0);
+    play_state(0, 0);
+    w.Lives[0] = 2;
+    begin(&a, 1);
+    CHECK(a.started == 1 && a.most_lives == 2);
+    w.PelletFlags[0] = 0x0E;                                  /* a power pellet */
+    ach_step(&a, &w, 1);
+    CHECK(a.pills == 1);
+    set_score(0, 340);
+    w.Lives[0] = 3;
+    ach_step(&a, &w, 1);
+    CHECK(a.best == 340 && a.most_lives == 3);
+    eat_ghost(&a, 2, 0);                                      /* the green ghost */
+    eat_ghost(&a, 0, 1);                                      /* and the red one */
+    CHECK(a.ghosts == 2 && a.ghost_by[2] == 1 && a.ghost_by[0] == 1 && a.ghost_by[1] == 0 && a.ghost_by[3] == 0);
+    w.DeathFreeze = 96;
+    ach_step(&a, &w, 1);
+    w.DeathFreeze = 0;
+    ach_step(&a, &w, 1);
+    CHECK(a.deaths == 1);
+    CHECK(a.play_frames == a.longest && a.play_frames >= 6);
+    w.Paused = 1;                                             /* a paused frame is not play time */
+    i = (int)a.play_frames;
+    ach_step(&a, &w, 1);
+    CHECK((int)a.play_frames == i);
+    w.Paused = 0;
+}
+
 static void test_file(void)
 {
     Ach a, b, c;
@@ -483,6 +517,17 @@ static void test_file(void)
     a.dots = 12345;
     a.ghosts = 678;
     a.games = 9;
+    a.started = 11;
+    a.play_frames = 123456;
+    a.pills = 21;
+    a.deaths = 5;
+    a.most_lives = 4;
+    a.longest = 54321;
+    a.best = 99990;
+    a.ghost_by[0] = 1;
+    a.ghost_by[1] = 2;
+    a.ghost_by[2] = 3;
+    a.ghost_by[3] = 4;
     for (k = 0; k < ACH_COUNT; k++) {
         a.when[k] = (uint32_t)(1700000000 + k);
     }
@@ -496,6 +541,18 @@ static void test_file(void)
         ach_init(&c);
         c.dots = 7;
         CHECK(ach_load_bytes(&c, bad, n) != 0 && c.dots == 7 && c.unlocked == 0);
+    }
+    CHECK(b.started == 11 && b.play_frames == 123456 && b.pills == 21 && b.deaths == 5 && b.most_lives == 4 && b.longest == 54321 && b.best == 99990 && b.ghost_by[0] == 1 && b.ghost_by[3] == 4);
+    {                                                         /* a file from before the statistics (version 1, its own seal) is still read, the statistics start at 0 */
+        uint8_t old[ACH_FILE_MAX];
+        Ach e;
+        size_t body = n - 32 - 44;
+        memcpy(old, buf, body);
+        old[4] = 1;
+        hmac_sha256((const uint8_t *)"Pac-Man Atari 8-bit achievements", 32, old, body, old + body);
+        ach_init(&e);
+        e.best = 5;
+        CHECK(ach_load_bytes(&e, old, body + 32) == 0 && e.dots == 12345 && e.games == 9 && e.started == 0 && e.best == 0 && e.ghost_by[2] == 0);
     }
     ach_init(&c);
     CHECK(ach_load_bytes(&c, buf, n - 1) != 0 && ach_load_bytes(&c, buf, 0) != 0 && ach_load_bytes(&c, buf, n + 1) != 0);
@@ -525,6 +582,7 @@ int main(void)
     test_boards();
     test_score_and_level();
     test_game_flow();
+    test_stats();
     test_file();
     if (failures == 0) {
         printf("achieve_check: OK\n");

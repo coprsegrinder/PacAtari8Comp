@@ -43,7 +43,7 @@ extern const char *const menu_crt_files[];
 extern const int menu_crt_count;
 
 /* which screen of the menu is shown (closed: the game runs) */
-typedef enum MenuScreen { MENU_CLOSED = 0, MENU_MAIN = 1, MENU_GRAPHICS = 2, MENU_HELP = 3, MENU_CONTROLS = 4, MENU_SOUND = 5, MENU_ACH = 6, MENU_ASK = 7, MENU_KEYS = 8 } MenuScreen;   /* MENU_ASK: "Exit game?" or "Restore defaults?" (Menu.ask), the cursor on NO (0) or YES (1) */
+typedef enum MenuScreen { MENU_CLOSED = 0, MENU_MAIN = 1, MENU_GRAPHICS = 2, MENU_HELP = 3, MENU_CONTROLS = 4, MENU_SOUND = 5, MENU_ACH = 6, MENU_ASK = 7, MENU_KEYS = 8, MENU_STATS = 9 } MenuScreen;   /* MENU_ASK: "Exit game?" or "Restore defaults?" (Menu.ask), the cursor on NO (0) or YES (1) */
 #define MENU_ASK_QUIT 0
 #define MENU_ASK_RESTORE 1
 #define MENU_ASK_NEWGAME 2
@@ -81,6 +81,8 @@ typedef struct Menu {
     int capturing;               /* 1 while the Change keys page waits for a key: the front end hands the next key to menu_capture */
     int keys_changed;            /* set when the keys changed: the front end saves them and clears this */
     char note[MENU_LINE_CHARS];               /* a line the Change keys page shows (a refused key, the keys reset) */
+    char stats_text[16][MENU_LINE_CHARS];   /* the Statistics page (G9): the rows (label and value), made by menu_set_stats */
+    int stats_n;
     int frame_counter;           /* P11: 1 shows a readout of the pictures shown each second, top left (off by default) */
     int pause_away;              /* 1 (the default): leaving the window (another program comes to the front) opens the menu */
     int device;                  /* ControlDevice (controls.h) the Controls page shows: set by the front end to the keyboard or the pad the player used last */
@@ -112,6 +114,9 @@ void menu_init(Menu *m, int fullscreen, int res, int custom_w, int custom_h);
 int menu_is_open(const Menu *m);
 /* the key pressed while the Change keys page waits for one (m->capturing): Esc cancels, Delete empties the place, a key that keeps its job is refused with a note, any other is bound; returns 1 when the key was used */
 int menu_capture(Menu *m, int vk);
+/* the Statistics page: its rows from the totals of `a`; `unsaved` adds the notice that nothing is being saved */
+struct Ach;
+void menu_set_stats(Menu *m, const struct Ach *a, int unsaved);
 void menu_key(Menu *m, MenuKey k);                 /* closed: only MK_BACK (ESC) and MK_HELP (F1) do anything, they open the menu and the help */
 /* "OFF", "LIGHT" or "HEAVY" for 0, 1, 2 */
 const char *menu_level_name(int level);

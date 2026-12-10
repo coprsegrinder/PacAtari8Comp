@@ -40,6 +40,15 @@ typedef struct Ach {
     uint32_t unlocked;           /* bit per AchId */
     uint32_t when[ACH_COUNT];    /* when each was earned (seconds since 1970), 0 when not */
     uint32_t dots, ghosts, games;/* lifetime counts: dots eaten, ghosts eaten, games finished */
+    /* the statistics page (G9): lifetime totals, kept in the same sealed file (all zero when there is no file) */
+    uint32_t started;            /* games started */
+    uint32_t play_frames;        /* frames of play (not paused) */
+    uint32_t pills;              /* power pellets eaten */
+    uint32_t deaths;
+    uint32_t most_lives;         /* the most spare lives held at once */
+    uint32_t longest;            /* the longest game, in frames (one still going counts) */
+    uint32_t best;               /* the best score seen in play */
+    uint32_t ghost_by[4];        /* ghosts eaten by colour: red, pink, green, gold (ghosts 0 to 3) */
     /* for the front end */
     int queue[ACH_QUEUE];        /* new unlocks, oldest first, for the toast */
     int nq;
@@ -52,7 +61,7 @@ typedef struct Ach {
     unsigned long last_pellet_frame;
     int pellet_seen;
     struct {
-        int player, level, flags, dots, death_freeze, eyes, bonus_shown, level_complete, countdown, extra_life;
+        int player, level, flags, dots, death_freeze, eyes, eyes_mask, bonus_shown, level_complete, countdown, extra_life;
     } prev;
 } Ach;
 

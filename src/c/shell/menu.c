@@ -21,7 +21,7 @@ const char *const menu_crt_names[] = {"OFF", "CRT-GUEST-ADVANCED-NTSC", "ZFAST-C
 const char *const menu_crt_files[] = {"", "third-party/crt-shaders/crt/crt-guest-advanced-ntsc.slangp", "third-party/crt-shaders/crt/zfast-crt-composite.slangp", "third-party/crt-shaders/crt/crt-aperture.slangp"};
 const int menu_crt_count = (int)(sizeof menu_crt_names / sizeof menu_crt_names[0]);
 
-#define MAIN_ITEMS 8        /* Resume Game, New Game, Graphics Options, Sound, Controls, Achievements, Restore Defaults, Quit Game */
+#define MAIN_ITEMS 9        /* Resume Game, New Game, Graphics Options, Sound, Controls, Achievements, Statistics, Restore Defaults, Quit Game */
 #define SOUND_ITEMS 4       /* Master Volume, Mute, Output Filter, Back */
 #define GRAPHICS_ITEMS 7    /* Frame Rate, Frame Counter, Display Mode, Resolution, CRT Filter, Pause When Left, Back */
 
@@ -191,6 +191,59 @@ int menu_capture(Menu *m, int vk)
     return 1;
 }
 
+static void stat_time(char *out, size_t size, uint32_t frames)
+{
+    unsigned long s = (unsigned long)(frames / 59.92 + 0.5);
+
+    if (s >= 3600ul) {
+        snprintf(out, size, "%luH %luM", s / 3600ul, s / 60ul % 60ul);
+    } else {
+        snprintf(out, size, "%luM %luS", s / 60ul, s % 60ul);
+    }
+}
+
+static void stat_row(Menu *m, const char *label, const char *value)
+{
+    if (m->stats_n < 16) {
+        snprintf(m->stats_text[m->stats_n++], MENU_LINE_CHARS, "%-22s%14s", label, value);
+    }
+}
+
+static void stat_num(Menu *m, const char *label, uint32_t v)
+{
+    char t[16];
+
+    snprintf(t, sizeof t, "%lu", (unsigned long)v);
+    stat_row(m, label, t);
+}
+
+void menu_set_stats(Menu *m, const Ach *a, int unsaved)
+{
+    static const char *const colours[4] = {"RED", "PINK", "GREEN", "GOLD"};
+    char t[16], label[32];
+    int i;
+
+    m->stats_n = 0;
+    stat_num(m, "GAMES", a->started);
+    stat_time(t, sizeof t, a->play_frames);
+    stat_row(m, "PLAY TIME", t);
+    stat_num(m, "HIGH SCORE", a->best);
+    stat_num(m, "WAFERS EATEN", a->dots);
+    stat_num(m, "POWER PILLS EATEN", a->pills);
+    stat_num(m, "GHOSTS EATEN", a->ghosts);
+    for (i = 0; i < 4; i++) {
+        snprintf(label, sizeof label, "  %s GHOSTS", colours[i]);
+        stat_num(m, label, a->ghost_by[i]);
+    }
+    stat_num(m, "DEATHS", a->deaths);
+    stat_num(m, "MOST LIVES HELD", a->most_lives);
+    stat_time(t, sizeof t, a->longest);
+    stat_row(m, "LONGEST GAME", t);
+    if (unsaved) {
+        stat_row(m, "NOT BEING SAVED", "");
+    }
+}
+
 void menu_key(Menu *m, MenuKey k)
 {
     if (m->capturing && k != MK_HELP) {                    /* any other command while waiting for a key (a pad's) cancels the wait */
@@ -253,9 +306,12 @@ void menu_key(Menu *m, MenuKey k)
             } else if (m->cursor == 5) {
                 m->screen = MENU_ACH;
                 m->cursor = 0;
+            } else if (m->cursor == 6) {
+                m->screen = MENU_STATS;
+                m->cursor = 0;
             } else {
                 m->screen = MENU_ASK;
-                m->ask = m->cursor == 6 ? MENU_ASK_RESTORE : MENU_ASK_QUIT;
+                m->ask = m->cursor == 7 ? MENU_ASK_RESTORE : MENU_ASK_QUIT;
                 m->cursor = 0;
             }
             break;
@@ -274,7 +330,7 @@ void menu_key(Menu *m, MenuKey k)
             break;
         case MK_BACK:
             m->screen = MENU_MAIN;
-            m->cursor = m->ask == MENU_ASK_NEWGAME ? 1 : m->ask == MENU_ASK_RESTORE ? 6 : 7;
+            m->cursor = m->ask == MENU_ASK_NEWGAME ? 1 : m->ask == MENU_ASK_RESTORE ? 7 : 8;
             break;
         case MK_SELECT:
             if (m->cursor == 1 && m->ask == MENU_ASK_QUIT) {
@@ -287,11 +343,18 @@ void menu_key(Menu *m, MenuKey k)
                     menu_restore_defaults(m);
                 }
                 m->screen = MENU_MAIN;
-                m->cursor = m->ask == MENU_ASK_NEWGAME ? 1 : m->ask == MENU_ASK_RESTORE ? 6 : 7;
+                m->cursor = m->ask == MENU_ASK_NEWGAME ? 1 : m->ask == MENU_ASK_RESTORE ? 7 : 8;
             }
             break;
         default:
             break;
+        }
+        return;
+    }
+    if (m->screen == MENU_STATS) {                         /* only BACK: Enter, Esc and the arrows all go back */
+        if (k != MK_HELP) {
+            m->screen = MENU_MAIN;
+            m->cursor = 6;
         }
         return;
     }
@@ -515,6 +578,7 @@ static int pointer_item_ok(const Menu *m, int item)
     case MENU_CONTROLS: return item >= 0 && item < CONTROLS_ITEMS && controls_item_offered(m, item);
     case MENU_KEYS: return item >= 0 && item < KA_COUNT + 2;
     case MENU_ACH: return item >= 0 && item <= ACH_COUNT;   /* the list and BACK */
+    case MENU_STATS: return item == 0;                      /* BACK */
     case MENU_ASK: return item == 0 || item == 1;
     default: return 0;
     }
@@ -579,8 +643,9 @@ int menu_lines(const Menu *m, MenuLine out[MENU_MAX_LINES])
         put_line(&out[n++], "SOUND", 0, 1, m->cursor == 3);
         put_line(&out[n++], "CONTROLS", 0, 1, m->cursor == 4);
         put_line(&out[n++], "ACHIEVEMENTS", 0, 1, m->cursor == 5);
-        put_line(&out[n++], "RESTORE DEFAULTS", 0, 1, m->cursor == 6);
-        put_line(&out[n++], "QUIT GAME", 0, 1, m->cursor == 7);
+        put_line(&out[n++], "STATISTICS", 0, 1, m->cursor == 6);
+        put_line(&out[n++], "RESTORE DEFAULTS", 0, 1, m->cursor == 7);
+        put_line(&out[n++], "QUIT GAME", 0, 1, m->cursor == 8);
         put_line(&out[n++], "", 0, 0, 0);
         put_line(&out[n++], "ESC: RESUME", 0, 0, 0);
     } else if (m->screen == MENU_ASK) {
@@ -605,6 +670,17 @@ int menu_lines(const Menu *m, MenuLine out[MENU_MAX_LINES])
         put_key_line(&out[n++], "F11", "FULL SCREEN / WINDOWED");
         put_line(&out[n++], "", 0, 0, 0);
         put_line(&out[n++], "F1: CLOSE", 0, 0, 0);
+    } else if (m->screen == MENU_STATS) {                   /* the rows were made by menu_set_stats */
+        int r;
+
+        put_line(&out[n++], "STATISTICS", 1, 0, 0);
+        put_line(&out[n++], "", 0, 0, 0);
+        for (r = 0; r < m->stats_n; r++) {
+            put_line(&out[n++], m->stats_text[r], 0, 0, 0);
+        }
+        put_line(&out[n++], "", 0, 0, 0);
+        put_line(&out[n++], "BACK", 0, 1, 1);
+        put_line(&out[n++], "ESC: BACK", 0, 0, 0);
     } else if (m->screen == MENU_ACH) {                     /* the front end draws the list itself (it knows what is earned); these lines are the page's heading and hint */
         put_line(&out[n++], "ACHIEVEMENTS", 1, 0, 0);
         put_line(&out[n++], "", 0, 0, 0);

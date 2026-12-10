@@ -145,10 +145,13 @@ static void new_game(Ach *a, const World *w)
     a->last_fruit_level[0] = a->last_fruit_level[1] = -1;
     a->pellet_seen = 0;
     a->last_pellet_frame = 0;
+    add_count(&a->started, 1);
+    a->dirty = 1;
 }
 
-static void remember(Ach *a, const World *w, int p, int level, int flags, int dots, int eyes, int countdown)
+static void remember(Ach *a, const World *w, int p, int level, int flags, int dots, int eyes, int eyes_mask, int countdown)
 {
+    a->prev.eyes_mask = eyes_mask;
     a->prev.player = p;
     a->prev.level = level;
     a->prev.flags = flags;
@@ -162,13 +165,18 @@ static void remember(Ach *a, const World *w, int p, int level, int flags, int do
 }
 
 /* the events of one frame, from what the state was and is */
-static void events(Ach *a, const World *w, uint32_t now, int p, int level, int flags, int dots, int eyes)
+static void events(Ach *a, const World *w, uint32_t now, int p, int level, int flags, int dots, int eyes, int eyes_mask)
 {
     int i, same_level = level == a->prev.level, pellet_event = 0;
     long score;
 
     if (!w->Paused) {
         a->frames++;
+        add_count(&a->play_frames, 1);
+        if (a->frames > a->longest) {
+            a->longest = (uint32_t)a->frames;
+        }
+        a->dirty = 1;
         if (a->frames >= MARATHON_FRAMES) {
             unlock(a, ACH_MARATHON, now);
         }
@@ -179,10 +187,12 @@ static void events(Ach *a, const World *w, uint32_t now, int p, int level, int f
     }
     if (w->DeathFreeze != 0 && !a->prev.death_freeze) {                            /* Pac-Man is caught */
         a->deaths_on_board[p]++;
+        add_count(&a->deaths, 1);
         a->streak[p] = 0;
     }
     if (same_level && pop4(a->prev.flags) - pop4(flags) == 1) {                    /* a power pellet */
         pellet_event = 1;
+        add_count(&a->pills, 1);
         unlock(a, ACH_POWER_UP, now);
         a->pellets_on_board[p]++;
         if (a->pellets_on_board[p] >= 4) {
@@ -208,6 +218,11 @@ static void events(Ach *a, const World *w, uint32_t now, int p, int level, int f
     if (eyes > a->prev.eyes) {                                                    /* a ghost eaten */
         int combo = ((int)w->GhostsEaten + 1) & 0xFF, near_one = 0;
         add_count(&a->ghosts, (unsigned)(eyes - a->prev.eyes));
+        for (i = 0; i < 4; i++) {
+            if (((eyes_mask >> i) & 1) != 0 && ((a->prev.eyes_mask >> i) & 1) == 0) {
+                add_count(&a->ghost_by[i], 1);
+            }
+        }
         a->dirty = 1;
         unlock(a, ACH_GHOST_BUSTER, now);
         if (a->ghosts >= ach_defs[ACH_GHOST_HUNTER].target) {
@@ -253,6 +268,15 @@ static void events(Ach *a, const World *w, uint32_t now, int p, int level, int f
             unlock(a, ACH_SURVIVOR, now);
         }
     }
+    {
+        long now_score = digits_of(w->status + (p == 0 ? 0x2A : 0x47));
+        if (now_score > 0 && (uint32_t)now_score > a->best) {
+            a->best = (uint32_t)now_score;
+        }
+        if (w->Lives[p] > a->most_lives && w->Lives[p] < 100u) {
+            a->most_lives = w->Lives[p];
+        }
+    }
     if (!a->assisted) {                                                           /* score and level: only in a game that began at level 1 */
         score = digits_of(w->status + (p == 0 ? 0x2A : 0x47));
         if (w->ExtraLifeFlag[p] != 0 && !a->prev.extra_life) {
@@ -289,7 +313,7 @@ void ach_step(Ach *a, const World *w, uint32_t now)
 {
     int p = w->CurrentPlayer & 1, i, in_game = w->GameState == 0, active = in_game && w->PlayStarted != 0;
     int level = w->Level[p], flags = w->PelletFlags[p], dots = w->DotsEatenLo[p] | (w->DotsEatenHi[p] << 8);
-    int eyes = 0, countdown = w->CountdownActive != 0;
+    int eyes = 0, eyes_mask = 0, countdown = w->CountdownActive != 0;
 
     if (!active) {                                                                /* the title, or a game that has not begun to play (a new game, by Start from the title or in the middle of a game, clears PlayStarted) */
         a->armed = 1;
@@ -302,10 +326,11 @@ void ach_step(Ach *a, const World *w, uint32_t now)
     }
     for (i = 0; i < 4; i++) {
         eyes += (w->GhostState[i] & 0x40) != 0;
+        eyes_mask |= ((w->GhostState[i] & 0x40) != 0) << i;
     }
     if (!a->have_prev || a->prev.player != p || w->TurnSwitchState != 0) {         /* the first frame of a game, or the turn has gone to the other player: nothing to compare with yet */
         a->have_prev = w->TurnSwitchState == 0;
-        remember(a, w, p, level, flags, dots, eyes, countdown);
+        remember(a, w, p, level, flags, dots, eyes, eyes_mask, countdown);
         return;
     }
     if (countdown && !a->prev.countdown && !a->finished) {                        /* the game is over: the game-over countdown starts once, when the last player is out */
@@ -320,15 +345,17 @@ void ach_step(Ach *a, const World *w, uint32_t now)
         }
     }
     if (!countdown) {
-        events(a, w, now, p, level, flags, dots, eyes);
+        events(a, w, now, p, level, flags, dots, eyes, eyes_mask);
     }
-    remember(a, w, p, level, flags, dots, eyes, countdown);
+    remember(a, w, p, level, flags, dots, eyes, eyes_mask, countdown);
 }
 
 /* ---------------------------------------------------------------- the file */
 
 #define FILE_HEAD 8
-#define FILE_BODY (FILE_HEAD + 16 + 4 * ACH_COUNT)
+#define FILE_BODY_V1 (FILE_HEAD + 16 + 4 * ACH_COUNT)   /* version 1: the achievements and their counts */
+#define STAT_FIELDS 11                                   /* version 2 adds the statistics: seven totals and the four ghost colours */
+#define FILE_BODY (FILE_BODY_V1 + 4 * STAT_FIELDS)
 
 static void put32(uint8_t *p, uint32_t v)
 {
@@ -349,7 +376,7 @@ size_t ach_save_bytes(const Ach *a, uint8_t out[ACH_FILE_MAX])
 
     memset(out, 0, ACH_FILE_MAX);
     memcpy(out, "PMAC", 4);
-    out[4] = 1;                                                 /* version */
+    out[4] = 2;                                                 /* version */
     out[6] = (uint8_t)ACH_COUNT;
     put32(out + FILE_HEAD, a->unlocked);
     put32(out + FILE_HEAD + 4, a->dots);
@@ -357,6 +384,16 @@ size_t ach_save_bytes(const Ach *a, uint8_t out[ACH_FILE_MAX])
     put32(out + FILE_HEAD + 12, a->games);
     for (i = 0; i < ACH_COUNT; i++) {
         put32(out + FILE_HEAD + 16 + 4 * i, a->when[i]);
+    }
+    put32(out + FILE_BODY_V1, a->started);
+    put32(out + FILE_BODY_V1 + 4, a->play_frames);
+    put32(out + FILE_BODY_V1 + 8, a->pills);
+    put32(out + FILE_BODY_V1 + 12, a->deaths);
+    put32(out + FILE_BODY_V1 + 16, a->most_lives);
+    put32(out + FILE_BODY_V1 + 20, a->longest);
+    put32(out + FILE_BODY_V1 + 24, a->best);
+    for (i = 0; i < 4; i++) {
+        put32(out + FILE_BODY_V1 + 28 + 4 * i, a->ghost_by[i]);
     }
     hmac_sha256((const uint8_t *)seal_key, sizeof seal_key - 1u, out, FILE_BODY, out + FILE_BODY);
     return FILE_BODY + 32;
@@ -366,14 +403,15 @@ int ach_load_bytes(Ach *a, const uint8_t *buf, size_t n)
 {
     uint8_t mac[32], diff = 0;
     uint32_t bits;
-    int i;
+    int i, v2 = n == FILE_BODY + 32 && buf[4] == 2, v1 = n == FILE_BODY_V1 + 32 && buf[4] == 1;
+    size_t body = v2 ? FILE_BODY : FILE_BODY_V1;
 
-    if (n != FILE_BODY + 32 || memcmp(buf, "PMAC", 4) != 0 || buf[4] != 1 || buf[5] != 0 || buf[6] != ACH_COUNT || buf[7] != 0) {
+    if ((!v1 && !v2) || memcmp(buf, "PMAC", 4) != 0 || buf[5] != 0 || buf[6] != ACH_COUNT || buf[7] != 0) {   /* (a file from before the statistics, version 1, is still read) */
         return 1;
     }
-    hmac_sha256((const uint8_t *)seal_key, sizeof seal_key - 1u, buf, FILE_BODY, mac);
+    hmac_sha256((const uint8_t *)seal_key, sizeof seal_key - 1u, buf, body, mac);
     for (i = 0; i < 32; i++) {
-        diff = (uint8_t)(diff | (mac[i] ^ buf[FILE_BODY + i]));
+        diff = (uint8_t)(diff | (mac[i] ^ buf[body + (size_t)i]));
     }
     bits = get32(buf + FILE_HEAD);
     if (diff != 0 || (bits >> ACH_COUNT) != 0) {
@@ -385,6 +423,20 @@ int ach_load_bytes(Ach *a, const uint8_t *buf, size_t n)
     a->games = get32(buf + FILE_HEAD + 12);
     for (i = 0; i < ACH_COUNT; i++) {
         a->when[i] = get32(buf + FILE_HEAD + 16 + 4 * i);
+    }
+    a->started = a->play_frames = a->pills = a->deaths = a->most_lives = a->longest = a->best = 0;
+    memset(a->ghost_by, 0, sizeof a->ghost_by);
+    if (v2) {
+        a->started = get32(buf + FILE_BODY_V1);
+        a->play_frames = get32(buf + FILE_BODY_V1 + 4);
+        a->pills = get32(buf + FILE_BODY_V1 + 8);
+        a->deaths = get32(buf + FILE_BODY_V1 + 12);
+        a->most_lives = get32(buf + FILE_BODY_V1 + 16);
+        a->longest = get32(buf + FILE_BODY_V1 + 20);
+        a->best = get32(buf + FILE_BODY_V1 + 24);
+        for (i = 0; i < 4; i++) {
+            a->ghost_by[i] = get32(buf + FILE_BODY_V1 + 28 + 4 * i);
+        }
     }
     return 0;
 }
