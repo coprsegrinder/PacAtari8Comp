@@ -205,6 +205,7 @@ static void events(Ach *a, const World *w, uint32_t now, int p, int level, int f
         int n = dots - a->prev.dots - pellet_event;
         if (n > 0) {
             add_count(&a->dots, (unsigned)n);
+            add_count(&a->stat_dots, (unsigned)n);
             unlock(a, ACH_FIRST_BITE, now);
             a->dirty = 1;
             if (a->dots >= ach_defs[ACH_DOT_COLLECTOR].target) {
@@ -218,6 +219,7 @@ static void events(Ach *a, const World *w, uint32_t now, int p, int level, int f
     if (eyes > a->prev.eyes) {                                                    /* a ghost eaten */
         int combo = ((int)w->GhostsEaten + 1) & 0xFF, near_one = 0;
         add_count(&a->ghosts, (unsigned)(eyes - a->prev.eyes));
+        add_count(&a->stat_ghosts, (unsigned)(eyes - a->prev.eyes));
         for (i = 0; i < 4; i++) {
             if (((eyes_mask >> i) & 1) != 0 && ((a->prev.eyes_mask >> i) & 1) == 0) {
                 add_count(&a->ghost_by[i], 1);
@@ -354,7 +356,7 @@ void ach_step(Ach *a, const World *w, uint32_t now)
 
 #define FILE_HEAD 8
 #define FILE_BODY_V1 (FILE_HEAD + 16 + 4 * ACH_COUNT)   /* version 1: the achievements and their counts */
-#define STAT_FIELDS 11                                   /* version 2 adds the statistics: seven totals and the four ghost colours */
+#define STAT_FIELDS 13                                   /* version 2 adds the statistics: seven totals and the four ghost colours */
 #define FILE_BODY (FILE_BODY_V1 + 4 * STAT_FIELDS)
 
 static void put32(uint8_t *p, uint32_t v)
@@ -392,8 +394,10 @@ size_t ach_save_bytes(const Ach *a, uint8_t out[ACH_FILE_MAX])
     put32(out + FILE_BODY_V1 + 16, a->most_lives);
     put32(out + FILE_BODY_V1 + 20, a->longest);
     put32(out + FILE_BODY_V1 + 24, a->best);
+    put32(out + FILE_BODY_V1 + 28, a->stat_dots);
+    put32(out + FILE_BODY_V1 + 32, a->stat_ghosts);
     for (i = 0; i < 4; i++) {
-        put32(out + FILE_BODY_V1 + 28 + 4 * i, a->ghost_by[i]);
+        put32(out + FILE_BODY_V1 + 36 + 4 * i, a->ghost_by[i]);
     }
     hmac_sha256((const uint8_t *)seal_key, sizeof seal_key - 1u, out, FILE_BODY, out + FILE_BODY);
     return FILE_BODY + 32;
@@ -424,7 +428,7 @@ int ach_load_bytes(Ach *a, const uint8_t *buf, size_t n)
     for (i = 0; i < ACH_COUNT; i++) {
         a->when[i] = get32(buf + FILE_HEAD + 16 + 4 * i);
     }
-    a->started = a->play_frames = a->pills = a->deaths = a->most_lives = a->longest = a->best = 0;
+    a->stat_dots = a->stat_ghosts = a->started = a->play_frames = a->pills = a->deaths = a->most_lives = a->longest = a->best = 0;
     memset(a->ghost_by, 0, sizeof a->ghost_by);
     if (v2) {
         a->started = get32(buf + FILE_BODY_V1);
@@ -434,8 +438,10 @@ int ach_load_bytes(Ach *a, const uint8_t *buf, size_t n)
         a->most_lives = get32(buf + FILE_BODY_V1 + 16);
         a->longest = get32(buf + FILE_BODY_V1 + 20);
         a->best = get32(buf + FILE_BODY_V1 + 24);
+        a->stat_dots = get32(buf + FILE_BODY_V1 + 28);
+        a->stat_ghosts = get32(buf + FILE_BODY_V1 + 32);
         for (i = 0; i < 4; i++) {
-            a->ghost_by[i] = get32(buf + FILE_BODY_V1 + 28 + 4 * i);
+            a->ghost_by[i] = get32(buf + FILE_BODY_V1 + 36 + 4 * i);
         }
     }
     return 0;

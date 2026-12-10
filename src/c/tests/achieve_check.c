@@ -482,16 +482,19 @@ static void test_stats(void)   /* G9: the statistics are counted and kept */
     w.Lives[0] = 2;
     begin(&a, 1);
     CHECK(a.started == 1 && a.most_lives == 2);
+    w.DotsEatenLo[0] = 1;                                     /* a wafer first */
+    ach_step(&a, &w, 1);
+    w.DotsEatenLo[0] = 2;
     w.PelletFlags[0] = 0x0E;                                  /* a power pellet */
     ach_step(&a, &w, 1);
-    CHECK(a.pills == 1);
+    CHECK(a.pills == 1 && a.stat_dots == a.dots && a.dots > 0);
     set_score(0, 340);
     w.Lives[0] = 3;
     ach_step(&a, &w, 1);
     CHECK(a.best == 340 && a.most_lives == 3);
     eat_ghost(&a, 2, 0);                                      /* the green ghost */
     eat_ghost(&a, 0, 1);                                      /* and the red one */
-    CHECK(a.ghosts == 2 && a.ghost_by[2] == 1 && a.ghost_by[0] == 1 && a.ghost_by[1] == 0 && a.ghost_by[3] == 0);
+    CHECK(a.ghosts == 2 && a.stat_ghosts == 2 && a.ghost_by[2] == 1 && a.ghost_by[0] == 1 && a.ghost_by[1] == 0 && a.ghost_by[3] == 0);
     w.DeathFreeze = 96;
     ach_step(&a, &w, 1);
     w.DeathFreeze = 0;
@@ -517,6 +520,8 @@ static void test_file(void)
     a.dots = 12345;
     a.ghosts = 678;
     a.games = 9;
+    a.stat_dots = 777;
+    a.stat_ghosts = 10;
     a.started = 11;
     a.play_frames = 123456;
     a.pills = 21;
@@ -542,17 +547,17 @@ static void test_file(void)
         c.dots = 7;
         CHECK(ach_load_bytes(&c, bad, n) != 0 && c.dots == 7 && c.unlocked == 0);
     }
-    CHECK(b.started == 11 && b.play_frames == 123456 && b.pills == 21 && b.deaths == 5 && b.most_lives == 4 && b.longest == 54321 && b.best == 99990 && b.ghost_by[0] == 1 && b.ghost_by[3] == 4);
+    CHECK(b.stat_dots == 777 && b.stat_ghosts == 10 && b.started == 11 && b.play_frames == 123456 && b.pills == 21 && b.deaths == 5 && b.most_lives == 4 && b.longest == 54321 && b.best == 99990 && b.ghost_by[0] == 1 && b.ghost_by[3] == 4);
     {                                                         /* a file from before the statistics (version 1, its own seal) is still read, the statistics start at 0 */
         uint8_t old[ACH_FILE_MAX];
         Ach e;
-        size_t body = n - 32 - 44;
+        size_t body = n - 32 - 52;
         memcpy(old, buf, body);
         old[4] = 1;
         hmac_sha256((const uint8_t *)"Pac-Man Atari 8-bit achievements", 32, old, body, old + body);
         ach_init(&e);
         e.best = 5;
-        CHECK(ach_load_bytes(&e, old, body + 32) == 0 && e.dots == 12345 && e.games == 9 && e.started == 0 && e.best == 0 && e.ghost_by[2] == 0);
+        CHECK(ach_load_bytes(&e, old, body + 32) == 0 && e.dots == 12345 && e.games == 9 && e.started == 0 && e.stat_dots == 0 && e.best == 0 && e.ghost_by[2] == 0);
     }
     ach_init(&c);
     CHECK(ach_load_bytes(&c, buf, n - 1) != 0 && ach_load_bytes(&c, buf, 0) != 0 && ach_load_bytes(&c, buf, n + 1) != 0);

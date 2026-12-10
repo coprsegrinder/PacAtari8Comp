@@ -228,9 +228,9 @@ void menu_set_stats(Menu *m, const Ach *a, int unsaved)
     stat_time(t, sizeof t, a->play_frames);
     stat_row(m, "PLAY TIME", t);
     stat_num(m, "HIGH SCORE", a->best);
-    stat_num(m, "WAFERS EATEN", a->dots);
+    stat_num(m, "WAFERS EATEN", a->stat_dots);
     stat_num(m, "POWER PILLS EATEN", a->pills);
-    stat_num(m, "GHOSTS EATEN", a->ghosts);
+    stat_num(m, "GHOSTS EATEN", a->stat_ghosts);
     for (i = 0; i < 4; i++) {
         snprintf(label, sizeof label, "  %s GHOSTS", colours[i]);
         stat_num(m, label, a->ghost_by[i]);

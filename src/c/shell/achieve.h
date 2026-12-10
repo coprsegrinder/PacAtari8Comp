@@ -41,6 +41,8 @@ typedef struct Ach {
     uint32_t when[ACH_COUNT];    /* when each was earned (seconds since 1970), 0 when not */
     uint32_t dots, ghosts, games;/* lifetime counts: dots eaten, ghosts eaten, games finished */
     /* the statistics page (G9): lifetime totals, kept in the same sealed file (all zero when there is no file) */
+    uint32_t stat_dots;          /* wafers eaten since the statistics began (the achievements keep their own count, `dots`) */
+    uint32_t stat_ghosts;        /* ghosts eaten since then (the four colours add up to it) */
     uint32_t started;            /* games started */
     uint32_t play_frames;        /* frames of play (not paused) */
     uint32_t pills;              /* power pellets eaten */
